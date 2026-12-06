@@ -42,7 +42,7 @@ h2{font-size:20px;margin:0 0 4px}
 label{display:block;font-weight:500;font-size:14px;margin:12px 0 4px}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
-button{font:inherit;font-weight:500;min-height:44px;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button{-webkit-tap-highlight-color:transparent;font:inherit;font-weight:500;min-height:44px;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 button:disabled{opacity:.55;cursor:default}
 .primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
 .gold{background:var(--gold);border-color:var(--gold);color:#22141a;font-weight:700}
@@ -58,6 +58,10 @@ button:disabled{opacity:.55;cursor:default}
 .slip.open{font-family:inherit;letter-spacing:0;border-style:solid;border-color:var(--gold);color:var(--redInk);font-weight:700}
 .mine{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .big{font-size:clamp(26px,6vw,36px);font-weight:800;color:var(--redInk);line-height:1.1}
+.reveal{display:flex;align-items:center;gap:14px}
+.big.dots{color:var(--mute);letter-spacing:.12em}
+.eye{width:56px;height:56px;padding:0;border-radius:50%;flex:none;background:var(--gold);border-color:var(--gold);color:#22141a}
+.eye svg{width:30px;height:30px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 8px;border-bottom:1.5px solid var(--line)}
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -285,16 +289,26 @@ async function enter(){
   if (me.role === 'Admin') loadAdmin();
 }
 
+const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
 async function loadMine(){
   const { data } = await sb.rpc('my_assignment');
   const a = data && data[0];
   if (!a) { $('mineSub').textContent = "Names haven't been shuffled yet. Check back here later."; $('mineBox').innerHTML = ''; return; }
   $('mineSub').textContent = `Drawn ${fmtDate(a.shuffled_at)}. Keep it a secret!`;
-  $('mineBox').innerHTML = '<button id="btnMine" class="gold" type="button">Show my name</button>';
-  $('btnMine').addEventListener('click', () => {
-    $('mineBox').innerHTML = `<div class="big"></div>`;
-    $('mineBox').firstChild.textContent = a.receiver_name;
-  });
+  $('mineBox').innerHTML = '<div class="reveal"><div id="mineName" class="big"></div><button id="btnMine" class="eye" type="button"></button></div>';
+  let shown = false;
+  const paint = () => {
+    $('mineName').textContent = shown ? a.receiver_name : '• • • • •';
+    $('mineName').classList.toggle('dots', !shown);
+    $('mineName').setAttribute('aria-hidden', String(!shown));
+    $('btnMine').innerHTML = shown ? EYE_OPEN : EYE_CLOSED;
+    $('btnMine').setAttribute('aria-label', shown ? 'Hide my name' : 'Show my name');
+    $('btnMine').title = shown ? 'Hide my name' : 'Show my name';
+    $('btnMine').setAttribute('aria-pressed', String(shown));
+  };
+  $('btnMine').addEventListener('click', () => { shown = !shown; paint(); });
+  paint();
 }
 
 async function loadAdmin(){
