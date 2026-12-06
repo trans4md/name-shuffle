@@ -434,10 +434,12 @@ $('rows').addEventListener('click', e => {
 $('btnShuffle').addEventListener('click', () => ask({
   title: 'Shuffle Names?',
   text: `Everyone (${members.length} members) will be assigned another member's name, and each person can see the name they drew when they sign in.` + (drawMeta ? ' This replaces the current draw.' : ''),
+  fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
   ok: 'Shuffle Names',
-  onOk: async () => {
+  onOk: async v => {
     if (members.length < 2) throw new Error('At least 2 members are needed to shuffle.');
-    const r = await callFn('shuffle', {});
+    if (!v.password) throw new Error('Enter your password to shuffle.');
+    const r = await callFn('shuffle', { password: v.password });
     revealed = null;
     await loadAdmin();
     flash(`Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');

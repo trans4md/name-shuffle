@@ -1,9 +1,15 @@
-// Shuffle Names (Admins only): draws, verifies and saves. Members see their own name when they sign in.
-import { fullName, HttpError, json, requireAdmin, serve, service } from "../_shared/common.ts";
+// Shuffle Names (Admins only, password required): draws, verifies and saves. Members see their own name when they sign in.
+import { fullName, HttpError, json, passwordIsCorrect, requireAdmin, serve, service } from "../_shared/common.ts";
 import { drawNames, nameHash, newSalt, verifyDraw } from "../_shared/draw.ts";
 
-serve(async (req) => {
+serve(async (req, body) => {
   const me = await requireAdmin(req);
+
+  // The Admin must re-enter their password to shuffle.
+  if (typeof body.password !== "string" || !body.password)
+    throw new HttpError(400, "Enter your password to shuffle.");
+  if (!(await passwordIsCorrect(me.username, body.password)))
+    throw new HttpError(403, "That password is not correct.");
 
   // 1. Array of all users.
   const { data: members, error } = await service.from("profiles").select("id, first_name, last_name");
