@@ -21,10 +21,10 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - Passwords are stored only by Supabase Auth (bcrypt). Public sign-up is turned off: only Admins add users.
 - Real drawn names are in a table the app cannot read. Admins see a salted SHA-256 hash (first 12 hex characters shown); the salt is secret and changes every shuffle.
 - Members can read only their own drawn name. The database also refuses self-draws and duplicate draws.
-- Each event has its own members and draw. An event ends after 11:59 PM US Central time on its end date: it can no longer be shuffled or have its members changed, and its members can see who drew whom.
+- Each event has its own members and draw. An event ends after 11:59 PM US Central time on its end date: it can no longer be shuffled or have its members changed, and only its members can see it and who drew whom.
 - Changing a shuffled event's members, removing a shuffled event, or removing a user who is in one needs the Admin's password.
 - There is always at least one Admin: the last Admin can't be removed or demoted.
 - New users, and users whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`.
