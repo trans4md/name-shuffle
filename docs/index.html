@@ -43,7 +43,6 @@ header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:8
 .info>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .info dt{color:var(--mute);font-size:15px;flex:none}
 .info dd{margin:0}
-.nw{white-space:nowrap}
 .info dd{font-weight:500;text-align:right;overflow-wrap:anywhere}
 .stackBtns{display:grid;gap:10px}
 .stackBtns button{width:100%;min-height:50px;font-size:17px}
@@ -80,7 +79,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 8px;border-bottom:1.5px solid var(--line)}
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td .em{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
-td .pwd{color:var(--mute);font-size:13px;margin-top:2px}
 .tag{display:inline-block;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;background:var(--field);border:1px solid var(--line)}
 .tag.admin{background:var(--red);border-color:var(--red);color:#fff}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -167,7 +165,6 @@ dialog p{margin:0 0 6px;color:var(--mute)}
       <div><dt>Username</dt><dd id="uUser"></dd></div>
       <div><dt>Privilege level</dt><dd id="uRole"></dd></div>
       <div><dt>Member since</dt><dd id="uSince"></dd></div>
-      <div><dt>Password last changed</dt><dd id="uPwd"></dd></div>
     </dl>
     <div class="stackBtns">
       <button id="btnMyPw" class="primary" type="button">Change Password</button>
@@ -258,12 +255,6 @@ function renderUser(){
   $('uUser').textContent = '@' + me.username;
   $('uRole').textContent = me.role;
   $('uSince').textContent = me.created_at ? new Date(me.created_at).toLocaleDateString([], { dateStyle: 'long' }) : '';
-  if (me.password_changed_at) {
-    const d = new Date(me.password_changed_at);
-    $('uPwd').innerHTML = '<span class="nw"></span><br><span class="nw"></span>';
-    $('uPwd').children[0].textContent = d.toLocaleDateString([], { dateStyle: 'medium' });
-    $('uPwd').lastElementChild.textContent = d.toLocaleTimeString([], { timeStyle: 'short' });
-  } else $('uPwd').textContent = 'Not recorded';
 }
 function route(){
   if (!me || me.must_change_password) return;
@@ -352,13 +343,7 @@ $('btnMyPw').addEventListener('click', () => ask({
   fields: [{ id: 'pw', label: 'New password (at least 8 characters)', type: 'password', auto: 'new-password' },
            { id: 'pw2', label: 'Type it again', type: 'password', auto: 'new-password' }],
   ok: 'Save password',
-  onOk: async v => {
-    await saveOwnPassword(v.pw, v.pw2);
-    const { data } = await sb.from('profiles').select('password_changed_at').eq('id', me.id).single();
-    me.password_changed_at = (data && data.password_changed_at) || new Date().toISOString();
-    renderUser();
-    note($('uMsg'), 'Your password was changed.', 'ok');
-  }
+  onOk: async v => { await saveOwnPassword(v.pw, v.pw2); note($('uMsg'), 'Your password was changed.', 'ok'); }
 }));
 
 /* ---------- main view ---------- */
@@ -421,10 +406,6 @@ function drawState(){
   return { stale, text: `Last shuffled ${fmtDate(drawMeta.at)} for ${drawMeta.count} members.` };
 }
 
-function pwLine(m){
-  if (!m.password_changed_at) return 'Password last changed: not recorded';
-  return `Password last changed: ${fmtDate(m.password_changed_at)}` + (m.must_change_password ? ' (temporary, set by an Admin)' : '');
-}
 function renderAdmin(){
   const ds = drawState();
   $('drawInfo').textContent = ds.text;
@@ -443,7 +424,7 @@ function renderAdmin(){
       : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
     const self = m.id === me.id;
     return `<tr>
-      <td class="c-name"><b>${esc(fullName(m))}</b>${self ? ' <span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div><div class="pwd">${esc(pwLine(m))}</div></td>
+      <td class="c-name"><b>${esc(fullName(m))}</b>${self ? ' <span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
       <td class="c-role"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span></td>
       <td class="c-draw">${drew}</td>
       <td class="c-act"><div class="acts">
