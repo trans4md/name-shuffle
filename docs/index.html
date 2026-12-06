@@ -72,6 +72,12 @@ button:disabled{opacity:.55;cursor:default}
 .mine{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .big{font-size:clamp(26px,6vw,36px);font-weight:800;color:var(--redInk);line-height:1.1}
 .reveal{display:flex;align-items:center;gap:14px}
+.lastRow{display:flex;gap:16px;align-items:flex-start}
+.calIcon{flex:none;width:52px;height:52px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);color:var(--redInk);display:grid;place-items:center}
+.calIcon svg{width:26px;height:26px}
+.when{font-size:20px;font-weight:700;margin:2px 0 2px;line-height:1.3}
+.when span{display:block;white-space:nowrap}
+.when .whenTime{font-size:16px;font-weight:500;color:var(--mute)}
 .big.dots{color:var(--mute);letter-spacing:.12em}
 .eye{width:56px;height:56px;padding:0;border-radius:50%;flex:none;background:var(--gold);border-color:var(--gold);color:#22141a}
 .eye svg{width:30px;height:30px}
@@ -210,6 +216,17 @@ dialog p{margin:0 0 6px;color:var(--mute)}
           <p id="mineSub" class="sub" style="margin:0"></p>
         </div>
         <div id="mineBox"></div>
+      </div>
+    </section>
+
+    <section id="lastCard" class="card hidden">
+      <div class="lastRow">
+        <span class="calIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+        <div>
+          <h2>Last shuffle</h2>
+          <p id="lastWhen" class="when"></p>
+          <p id="lastSub" class="sub" style="margin:0"></p>
+        </div>
       </div>
     </section>
 
@@ -374,11 +391,32 @@ async function enter(){
 
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
+function renderLast(last){
+  $('lastCard').classList.toggle('hidden', isAdmin()); // Admins see this on their Shuffle Names card
+  if (!last) {
+    $('lastWhen').textContent = 'Not yet';
+    $('lastSub').textContent = "The date will appear here once an Admin shuffles the names.";
+    return;
+  }
+  const d = new Date(last.shuffled_at);
+  $('lastWhen').innerHTML = '<span></span><span class="whenTime"></span>';
+  $('lastWhen').children[0].textContent = d.toLocaleDateString([], { dateStyle: 'long' });
+  $('lastWhen').children[1].textContent = d.toLocaleTimeString([], { timeStyle: 'short' });
+  $('lastSub').textContent = `${last.member_count} members were included.`;
+}
+
 async function loadMine(){
-  const { data } = await sb.rpc('my_assignment');
-  const a = data && data[0];
-  if (!a) { $('mineSub').textContent = "Names haven't been shuffled yet. Check back here later."; $('mineBox').innerHTML = ''; return; }
-  $('mineSub').textContent = `Drawn ${fmtDate(a.shuffled_at)}. Keep it a secret!`;
+  const [{ data }, { data: ls }] = await Promise.all([sb.rpc('my_assignment'), sb.rpc('last_shuffle')]);
+  const a = data && data[0], last = ls && ls[0];
+  renderLast(last);
+  if (!a) {
+    $('mineSub').textContent = last
+      ? "You joined after the last shuffle, so you don't have a name yet. You'll get one the next time names are shuffled."
+      : "Names haven't been shuffled yet. Check back here later.";
+    $('mineBox').innerHTML = '';
+    return;
+  }
+  $('mineSub').textContent = 'Keep it a secret!';
   $('mineBox').innerHTML = '<div class="reveal"><div id="mineName" class="big"></div><button id="btnMine" class="eye" type="button"></button></div>';
   let shown = false;
   const paint = () => {
