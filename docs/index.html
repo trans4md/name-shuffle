@@ -43,6 +43,7 @@ header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:8
 .info>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .info dt{color:var(--mute);font-size:15px;flex:none}
 .info dd{margin:0}
+.nw{white-space:nowrap}
 .info dd{font-weight:500;text-align:right;overflow-wrap:anywhere}
 .stackBtns{display:grid;gap:10px}
 .stackBtns button{width:100%;min-height:50px;font-size:17px}
@@ -166,6 +167,7 @@ dialog p{margin:0 0 6px;color:var(--mute)}
       <div><dt>Username</dt><dd id="uUser"></dd></div>
       <div><dt>Privilege level</dt><dd id="uRole"></dd></div>
       <div><dt>Member since</dt><dd id="uSince"></dd></div>
+      <div><dt>Password last changed</dt><dd id="uPwd"></dd></div>
     </dl>
     <div class="stackBtns">
       <button id="btnMyPw" class="primary" type="button">Change Password</button>
@@ -256,6 +258,12 @@ function renderUser(){
   $('uUser').textContent = '@' + me.username;
   $('uRole').textContent = me.role;
   $('uSince').textContent = me.created_at ? new Date(me.created_at).toLocaleDateString([], { dateStyle: 'long' }) : '';
+  if (me.password_changed_at) {
+    const d = new Date(me.password_changed_at);
+    $('uPwd').innerHTML = '<span class="nw"></span><br><span class="nw"></span>';
+    $('uPwd').children[0].textContent = d.toLocaleDateString([], { dateStyle: 'medium' });
+    $('uPwd').lastElementChild.textContent = d.toLocaleTimeString([], { timeStyle: 'short' });
+  } else $('uPwd').textContent = 'Not recorded';
 }
 function route(){
   if (!me || me.must_change_password) return;
@@ -344,7 +352,13 @@ $('btnMyPw').addEventListener('click', () => ask({
   fields: [{ id: 'pw', label: 'New password (at least 8 characters)', type: 'password', auto: 'new-password' },
            { id: 'pw2', label: 'Type it again', type: 'password', auto: 'new-password' }],
   ok: 'Save password',
-  onOk: async v => { await saveOwnPassword(v.pw, v.pw2); note($('uMsg'), 'Your password was changed.', 'ok'); }
+  onOk: async v => {
+    await saveOwnPassword(v.pw, v.pw2);
+    const { data } = await sb.from('profiles').select('password_changed_at').eq('id', me.id).single();
+    me.password_changed_at = (data && data.password_changed_at) || new Date().toISOString();
+    renderUser();
+    note($('uMsg'), 'Your password was changed.', 'ok');
+  }
 }));
 
 /* ---------- main view ---------- */
