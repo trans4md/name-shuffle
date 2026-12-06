@@ -34,6 +34,9 @@ header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 
 header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800}
 .userBtn{flex:none;width:48px;height:48px;padding:0;border-radius:50%;background:rgb(255 255 255 / .14);border:2px solid rgb(255 255 255 / .7);color:#fff}
 .userBtn:hover{background:rgb(255 255 255 / .24)}
+.hdBtns{display:flex;gap:10px;flex:none}
+.userBtn{position:relative}
+.dot{position:absolute;top:-3px;right:-3px;width:16px;height:16px;border-radius:50%;background:var(--gold);border:3px solid var(--red)}
 .userBtn svg{width:26px;height:26px}
 .back{background:none;border:0;padding:0 8px 0 0;color:var(--redInk);font-weight:500;margin:-6px 0 6px}
 .info{margin:8px 0 18px}
@@ -108,9 +111,15 @@ dialog p{margin:0 0 6px;color:var(--mute)}
 <body>
 <header><div class="hd">
   <h1>Name Shuffle</h1>
-  <button id="userBtn" class="userBtn hidden" type="button" aria-label="Your account" title="Your account">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-  </button>
+  <div id="hdBtns" class="hdBtns hidden">
+    <button id="adminBtn" class="userBtn hidden" type="button" aria-label="Admin" title="Admin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.6 7.5 10 4.4-1.4 7.5-5.3 7.5-10V5.6L12 2.8z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+      <span id="adminDot" class="dot hidden"></span>
+    </button>
+  <button id="userBtn" class="userBtn" type="button" aria-label="Your account" title="Your account">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+    </button>
+  </div>
 </div></header>
 
 <main>
@@ -165,6 +174,27 @@ dialog p{margin:0 0 6px;color:var(--mute)}
     <p class="sub" style="margin:14px 0 0">To change your name or username, ask an Admin.</p>
   </section>
 
+  <!-- Admin screen (Admins only; the server enforces this too) -->
+  <section id="vAdminScr" class="card hidden">
+    <button id="btnBackAdmin" class="back" type="button">&larr; Back</button>
+    <div class="bar" style="margin-bottom:6px">
+      <h2 class="grow">Members</h2>
+      <button id="btnAdd" type="button">+ Add User</button>
+    </div>
+    <p id="drawInfo" class="sub"></p>
+    <p id="staleMsg" class="msg warn" role="status"></p>
+    <div class="bar" style="margin:12px 0">
+      <button id="btnReveal" class="gold" type="button">Reveal Names</button>
+    </div>
+    <p id="adMsg" class="msg" role="status"></p>
+    <div style="overflow-x:auto">
+      <table class="stack">
+        <thead><tr><th>Name</th><th>Level</th><th>Drew</th><th><span class="hidden">Actions</span></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
   <div id="vHome" class="hidden">
     <section class="card">
       <div class="mine">
@@ -176,23 +206,12 @@ dialog p{margin:0 0 6px;color:var(--mute)}
       </div>
     </section>
 
-    <section id="vAdmin" class="card hidden">
-      <div class="bar" style="margin-bottom:6px">
-        <h2 class="grow">Members</h2>
-        <button id="btnAdd" type="button">+ Add User</button>
-      </div>
-      <p id="drawInfo" class="sub"></p>
-      <div class="bar" style="margin-bottom:12px">
-        <button id="btnShuffle" class="primary" type="button">Shuffle Names</button>
-        <button id="btnReveal" class="gold" type="button">Reveal Names</button>
-      </div>
-      <p id="adMsg" class="msg" role="status"></p>
-      <div style="overflow-x:auto">
-        <table class="stack">
-          <thead><tr><th>Name</th><th>Level</th><th>Drew</th><th><span class="hidden">Actions</span></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
+    <section id="shCard" class="card hidden">
+      <h2>Shuffle Names</h2>
+      <p id="shInfo" class="sub"></p>
+      <p id="shWarn" class="msg warn" role="status"></p>
+      <button id="btnShuffle" class="primary" type="button" style="margin-top:4px">Shuffle Names</button>
+      <p id="shMsg" class="msg" role="status"></p>
     </section>
   </div>
 </main>
@@ -220,10 +239,12 @@ const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabase
 
 let me = null, members = [], hashes = new Map(), drawMeta = null, revealed = null;
 
-const views = ['loading','vLogin','vSetPw','vHome','vUser'];
+const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr'];
+const isAdmin = () => !!me && me.role === 'Admin';
 function show(v){
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
-  $('userBtn').classList.toggle('hidden', v !== 'vHome');
+  $('hdBtns').classList.toggle('hidden', v !== 'vHome');
+  $('adminBtn').classList.toggle('hidden', !isAdmin());
   window.scrollTo(0, 0);
 }
 /* User screen: shown when the address ends in #account, so the phone's Back gesture returns to the main screen */
@@ -237,8 +258,11 @@ function renderUser(){
 }
 function route(){
   if (!me || me.must_change_password) return;
+  const onAdmin = location.hash === '#admin' && isAdmin();
+  if (!onAdmin && revealed) { revealed = null; renderAdmin(); } // leaving the Admin screen hides revealed names
   if (location.hash === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
-  else show('vHome');
+  else if (onAdmin) { note($('adMsg'), ''); show('vAdminScr'); }
+  else { if (location.hash === '#admin') clearHash(); show('vHome'); }
 }
 function clearHash(){ if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 window.addEventListener('hashchange', route);
@@ -296,7 +320,10 @@ $('fLogin').addEventListener('submit', async e => {
 });
 $('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
 $('userBtn').addEventListener('click', () => { location.hash = 'account'; });
-$('btnBack').addEventListener('click', () => { if (history.length > 1 && location.hash === '#account') history.back(); else { clearHash(); route(); } });
+const goHome = () => { if (history.length > 1 && location.hash) history.back(); else { clearHash(); route(); } };
+$('btnBack').addEventListener('click', goHome);
+$('btnBackAdmin').addEventListener('click', goHome);
+$('adminBtn').addEventListener('click', () => { location.hash = 'admin'; });
 
 /* ---------- passwords ---------- */
 async function saveOwnPassword(pw, pw2){
@@ -333,7 +360,7 @@ async function enter(){
   }
   route();
   loadMine();
-  $('vAdmin').classList.toggle('hidden', me.role !== 'Admin');
+  $('shCard').classList.toggle('hidden', !isAdmin());
   if (me.role === 'Admin') loadAdmin();
 }
 
@@ -382,7 +409,12 @@ function drawState(){
 function renderAdmin(){
   const ds = drawState();
   $('drawInfo').textContent = ds.text;
-  if (ds.stale) flash('The group has changed since the last shuffle. Shuffle again so everyone is included.', 'warn');
+  $('shInfo').textContent = ds.text;
+  const warn = ds.stale ? 'The group has changed since the last shuffle. Shuffle again so everyone is included.' : '';
+  note($('staleMsg'), warn, 'warn');
+  note($('shWarn'), warn, 'warn');
+  $('adminDot').classList.toggle('hidden', !ds.stale);
+  if (ds.stale) note($('shMsg'), '');
   $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
   $('btnReveal').disabled = !drawMeta;
   $('rows').innerHTML = members.map(m => {
@@ -490,7 +522,7 @@ $('btnShuffle').addEventListener('click', () => ask({
     const r = await callFn('shuffle', { password: v.password });
     revealed = null;
     await loadAdmin();
-    flash(`Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
+    note($('shMsg'), `Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
     loadMine();
   }
 }));
