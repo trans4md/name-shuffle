@@ -41,6 +41,7 @@ serve(async (req, body) => {
       if (error || !data.user) throw new HttpError(400, error?.message ?? "Could not create the user.");
       const { error: pErr } = await service.from("profiles").insert({
         id: data.user.id, first_name, last_name, username, role: level, must_change_password: true,
+        password_changed_at: new Date().toISOString(), // temporary password set by an Admin
       });
       if (pErr) {
         await service.auth.admin.deleteUser(data.user.id);
