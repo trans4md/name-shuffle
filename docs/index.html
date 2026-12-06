@@ -30,10 +30,20 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 20px) max(5vw,16px) 56px}
-.hd{max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.hd{max-width:960px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
 header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800}
-.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
-.who button{background:transparent;color:#fff;border-color:rgb(255 255 255 / .5)}
+.userBtn{flex:none;width:48px;height:48px;padding:0;border-radius:50%;background:rgb(255 255 255 / .14);border:2px solid rgb(255 255 255 / .7);color:#fff}
+.userBtn:hover{background:rgb(255 255 255 / .24)}
+.userBtn svg{width:26px;height:26px}
+.back{background:none;border:0;padding:0 8px 0 0;color:var(--redInk);font-weight:500;margin:-6px 0 6px}
+.info{margin:8px 0 18px}
+.info>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.info dt{color:var(--mute);font-size:15px;flex:none}
+.info dd{margin:0}
+.info dd{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.stackBtns{display:grid;gap:10px}
+.stackBtns button{width:100%;min-height:50px;font-size:17px}
+.outline-danger{color:var(--bad);border-color:var(--bad)}
 main{max-width:960px;margin:-36px auto 0;padding:0 16px calc(env(safe-area-inset-bottom) + 48px)}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 6px 24px rgb(60 10 25 / .08)}
 .narrow{max-width:440px;margin-inline:auto}
@@ -98,11 +108,9 @@ dialog p{margin:0 0 6px;color:var(--mute)}
 <body>
 <header><div class="hd">
   <h1>Name Shuffle</h1>
-  <div id="who" class="who hidden">
-    <span id="whoName"></span>
-    <button id="btnMyPw" type="button">Change password</button>
-    <button id="btnOut" type="button">Sign out</button>
-  </div>
+  <button id="userBtn" class="userBtn hidden" type="button" aria-label="Your account" title="Your account">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+  </button>
 </div></header>
 
 <main>
@@ -138,6 +146,25 @@ dialog p{margin:0 0 6px;color:var(--mute)}
   </section>
 
   <!-- Signed in -->
+  <!-- User screen -->
+  <section id="vUser" class="card narrow hidden">
+    <button id="btnBack" class="back" type="button">&larr; Back</button>
+    <h2>Your account</h2>
+    <dl class="info">
+      <div><dt>First name</dt><dd id="uFirst"></dd></div>
+      <div><dt>Last name</dt><dd id="uLast"></dd></div>
+      <div><dt>Username</dt><dd id="uUser"></dd></div>
+      <div><dt>Privilege level</dt><dd id="uRole"></dd></div>
+      <div><dt>Member since</dt><dd id="uSince"></dd></div>
+    </dl>
+    <div class="stackBtns">
+      <button id="btnMyPw" class="primary" type="button">Change Password</button>
+      <button id="btnOut" class="outline-danger" type="button">Sign Out</button>
+    </div>
+    <p id="uMsg" class="msg" role="status"></p>
+    <p class="sub" style="margin:14px 0 0">To change your name or username, ask an Admin.</p>
+  </section>
+
   <div id="vHome" class="hidden">
     <section class="card">
       <div class="mine">
@@ -193,8 +220,28 @@ const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabase
 
 let me = null, members = [], hashes = new Map(), drawMeta = null, revealed = null;
 
-const views = ['loading','vLogin','vSetPw','vHome'];
-function show(v){ views.forEach(x => $(x).classList.toggle('hidden', x !== v)); $('who').classList.toggle('hidden', v !== 'vHome'); }
+const views = ['loading','vLogin','vSetPw','vHome','vUser'];
+function show(v){
+  views.forEach(x => $(x).classList.toggle('hidden', x !== v));
+  $('userBtn').classList.toggle('hidden', v !== 'vHome');
+  window.scrollTo(0, 0);
+}
+/* User screen: shown when the address ends in #account, so the phone's Back gesture returns to the main screen */
+function renderUser(){
+  if (!me) return;
+  $('uFirst').textContent = me.first_name;
+  $('uLast').textContent = me.last_name;
+  $('uUser').textContent = '@' + me.username;
+  $('uRole').textContent = me.role;
+  $('uSince').textContent = me.created_at ? new Date(me.created_at).toLocaleDateString([], { dateStyle: 'long' }) : '';
+}
+function route(){
+  if (!me || me.must_change_password) return;
+  if (location.hash === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
+  else show('vHome');
+}
+function clearHash(){ if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+window.addEventListener('hashchange', route);
 function note(el, text, kind){ el.textContent = text || ''; el.className = 'msg ' + (kind || 'bad'); }
 const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
 const authEmail = u => `${u}@users.invalid`; // sign-in id only; .invalid can never receive mail
@@ -247,7 +294,9 @@ $('fLogin').addEventListener('submit', async e => {
   $('liPw').value = '';
   enter();
 });
-$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; show('vLogin'); });
+$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
+$('userBtn').addEventListener('click', () => { location.hash = 'account'; });
+$('btnBack').addEventListener('click', () => { if (history.length > 1 && location.hash === '#account') history.back(); else { clearHash(); route(); } });
 
 /* ---------- passwords ---------- */
 async function saveOwnPassword(pw, pw2){
@@ -267,7 +316,7 @@ $('btnMyPw').addEventListener('click', () => ask({
   fields: [{ id: 'pw', label: 'New password (at least 8 characters)', type: 'password', auto: 'new-password' },
            { id: 'pw2', label: 'Type it again', type: 'password', auto: 'new-password' }],
   ok: 'Save password',
-  onOk: async v => { await saveOwnPassword(v.pw, v.pw2); flash('Your password was changed.', 'ok'); }
+  onOk: async v => { await saveOwnPassword(v.pw, v.pw2); note($('uMsg'), 'Your password was changed.', 'ok'); }
 }));
 
 /* ---------- main view ---------- */
@@ -278,12 +327,11 @@ async function enter(){
   const { data: p, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
   if (error || !p) { await sb.auth.signOut(); show('vLogin'); return note($('liMsg'), 'Your account is not set up as a member. Contact your Admin.'); }
   me = p;
-  $('whoName').textContent = `${fullName(me)} · ${me.role}`;
   if (me.must_change_password) {
     $('spSub').textContent = 'Welcome! Before you continue, choose a new password that only you know.';
     return show('vSetPw');
   }
-  show('vHome');
+  route();
   loadMine();
   $('vAdmin').classList.toggle('hidden', me.role !== 'Admin');
   if (me.role === 'Admin') loadAdmin();
@@ -392,7 +440,7 @@ $('rows').addEventListener('click', e => {
       if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
       await callFn('admin-users', { action: 'edit', id: m.id, ...v });
       flash('Saved.', 'ok');
-      if (m.id === me.id) { Object.assign(me, { first_name: v.first_name.trim(), last_name: v.last_name.trim(), username: v.username }); $('whoName').textContent = `${fullName(me)} · ${me.role}`; }
+      if (m.id === me.id) Object.assign(me, { first_name: v.first_name.trim(), last_name: v.last_name.trim(), username: v.username });
       loadAdmin();
     }
   });
@@ -425,7 +473,7 @@ $('rows').addEventListener('click', e => {
     onOk: async () => {
       await callFn('admin-users', { action: 'remove', id: m.id });
       flash(`${name} was removed.`, 'ok');
-      if (m.id === me.id) { await sb.auth.signOut(); return show('vLogin'); }
+      if (m.id === me.id) { await sb.auth.signOut(); clearHash(); return show('vLogin'); }
       loadAdmin();
     }
   });
