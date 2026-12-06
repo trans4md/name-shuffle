@@ -1,6 +1,6 @@
 // User administration for Admins: add, remove, set password, set privilege level, edit name/username.
 import {
-  adminCount, authEmail, checkPassword, checkUsername, HttpError, json, requireAdmin, serve, service,
+  adminCount, authEmail, checkPassword, checkUsername, HttpError, json, requireAdmin, requirePassword, serve, service,
 } from "../_shared/common.ts";
 
 const str = (v: unknown, label: string) => {
@@ -53,6 +53,13 @@ serve(async (req, body) => {
       const t = await target(body.id);
       if (t.role === "Admin" && (await adminCount()) <= 1)
         throw new HttpError(400, "You can't remove the last Admin.");
+      // Removing someone who is in a shuffled event changes that event's group: password required.
+      const { data: m } = await service.from("event_members").select("event_id").eq("user_id", t.id);
+      const evIds = (m ?? []).map((r) => r.event_id);
+      if (evIds.length) {
+        const { count } = await service.from("shuffles").select("id", { count: "exact", head: true }).in("event_id", evIds);
+        if (count) await requirePassword(me, body.password, "This user is in a shuffled event. Enter your password to remove them.");
+      }
       const { error } = await service.auth.admin.deleteUser(t.id); // profile row cascades
       if (error) throw new HttpError(400, error.message);
       return json({ ok: true });

@@ -1,14 +1,12 @@
-// Returns the real drawn names to an Admin who re-enters their password.
-import { HttpError, json, passwordIsCorrect, requireAdmin, serve, service } from "../_shared/common.ts";
+// Returns one event's real drawn names to an Admin: password required until the event has ended.
+import { json, loadEvent, requireAdmin, requirePassword, serve, service } from "../_shared/common.ts";
 
 serve(async (req, body) => {
   const me = await requireAdmin(req);
-  if (typeof body.password !== "string" || !body.password)
-    throw new HttpError(400, "Enter your password.");
-  if (!(await passwordIsCorrect(me.username, body.password)))
-    throw new HttpError(403, "That password is not correct.");
-
-  const { data, error } = await service.from("assignments").select("giver, receiver_name");
+  const ev = await loadEvent(body.event_id);
+  if (!ev.ended) await requirePassword(me, body.password);
+  if (!ev.shuffle) return json({ names: [] });
+  const { data, error } = await service.from("assignments").select("giver, receiver_name").eq("shuffle_id", ev.shuffle.id);
   if (error) throw error;
   return json({ names: data ?? [] });
 });

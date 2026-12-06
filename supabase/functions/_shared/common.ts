@@ -90,3 +90,32 @@ export async function adminCount(): Promise<number> {
   const { count } = await service.from("profiles").select("id", { count: "exact", head: true }).eq("role", "Admin");
   return count ?? 0;
 }
+
+/** Requires the caller's password; throws a clear message when it is missing or wrong. */
+export async function requirePassword(me: Profile, password: unknown, missing = "Enter your password.") {
+  if (typeof password !== "string" || !password) throw new HttpError(400, missing);
+  if (!(await passwordIsCorrect(me.username, password))) throw new HttpError(403, "That password is not correct.");
+}
+
+export type EventInfo = {
+  id: string; name: string; end_date: string; ended: boolean;
+  shuffle: { id: number; salt: string } | null; memberIds: string[];
+};
+
+/** Loads an event with its draw and members. With no id, uses the oldest event (for older app versions). */
+export async function loadEvent(id: unknown): Promise<EventInfo> {
+  let q = service.from("events").select("id, name, end_date");
+  q = typeof id === "string" && id ? q.eq("id", id) : q.order("created_at").limit(1);
+  const { data: rows, error } = await q;
+  if (error) throw new HttpError(400, "That event no longer exists.");
+  const e = rows?.[0];
+  if (!e) throw new HttpError(404, "That event no longer exists.");
+  const [{ data: ended }, { data: s }, { data: m }] = await Promise.all([
+    service.rpc("event_ended", { p_end: e.end_date }),
+    service.from("shuffles").select("id, salt").eq("event_id", e.id).maybeSingle(),
+    service.from("event_members").select("user_id").eq("event_id", e.id),
+  ]);
+  return { ...e, ended: !!ended, shuffle: s ?? null, memberIds: (m ?? []).map((r) => r.user_id) };
+}
+
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
