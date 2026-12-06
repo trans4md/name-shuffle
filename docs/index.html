@@ -81,8 +81,17 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td .em{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .tag{display:inline-block;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;background:var(--field);border:1px solid var(--line)}
 .tag.admin{background:var(--red);border-color:var(--red);color:#fff}
-.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.acts button{min-height:40px;padding:6px 10px;font-size:14px}
+.penBtn{width:40px;height:44px;min-height:44px;padding:0;border:0;background:none;color:var(--redInk);vertical-align:middle;margin:-12px -6px -12px -4px}
+.penBtn svg{width:18px;height:18px}
+.tagBtn{position:relative;background:none;border:0;padding:10px 12px 6px 0;min-height:44px;color:inherit}
+.tagPen{position:absolute;top:2px;right:0;width:22px;height:22px;border-radius:50%;background:var(--paper);border:1.5px solid var(--line);color:var(--redInk);display:grid;place-items:center}
+.tagPen svg{width:12px;height:12px}
+.pwRow{display:flex;gap:6px;align-items:center}
+.pwRow input:disabled{opacity:.7}
+.iconBtn{flex:none;width:44px;height:44px;padding:0;border-radius:10px;color:var(--redInk)}
+.iconBtn svg{width:20px;height:20px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.dlgRemove{width:100%;margin-top:18px;color:var(--bad);border-color:var(--bad)}
 .st{font-size:13px;color:var(--mute)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0 / .35)}
@@ -102,8 +111,6 @@ dialog p{margin:0 0 6px;color:var(--mute)}
  table.stack td.c-role{grid-column:2;grid-row:1;text-align:right}
  table.stack td.c-draw{grid-column:1/-1}
  table.stack td.c-draw::before{content:"Drew: ";color:var(--mute);font-size:13px}
- table.stack td.c-act{grid-column:1/-1}
- .acts{justify-content:flex-start}
 }
 </style>
 <script src="config.js"></script>
@@ -189,7 +196,7 @@ dialog p{margin:0 0 6px;color:var(--mute)}
     <p id="adMsg" class="msg" role="status"></p>
     <div style="overflow-x:auto">
       <table class="stack">
-        <thead><tr><th>Name</th><th>Level</th><th>Drew</th><th><span class="hidden">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Level</th><th>Drew</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -284,11 +291,11 @@ async function callFn(name, body){
 
 /* ---------- dialog helper ---------- */
 let dlgSubmit = null;
-function ask({ title, text = '', fields = [], ok = 'OK', danger = false, onOk }){
+function ask({ title, text = '', fields = [], extra = '', onOpen, ok = 'OK', danger = false, onOk }){
   $('dlgTitle').textContent = title;
   $('dlgBody').innerHTML = (text ? `<p>${esc(text)}</p>` : '') + fields.map(f => f.type === 'select'
     ? `<label for="df_${f.id}">${esc(f.label)}</label><select id="df_${f.id}">${f.options.map(o => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-    : `<label for="df_${f.id}">${esc(f.label)}</label><input id="df_${f.id}" type="${f.type || 'text'}" ${f.auto ? `autocomplete="${f.auto}"` : ''} ${f.plain ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} value="${esc(f.value || '')}">`).join('');
+    : `<label for="df_${f.id}">${esc(f.label)}</label><input id="df_${f.id}" type="${f.type || 'text'}" ${f.auto ? `autocomplete="${f.auto}"` : ''} ${f.plain ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} value="${esc(f.value || '')}">`).join('') + extra;
   $('dlgOk').textContent = ok;
   $('dlgOk').className = danger ? 'primary' : 'primary';
   $('dlgOk').style.background = danger ? 'var(--bad)' : '';
@@ -302,6 +309,7 @@ function ask({ title, text = '', fields = [], ok = 'OK', danger = false, onOk })
     finally { $('dlgOk').disabled = false; }
   };
   $('dlg').showModal();
+  if (onOpen) onOpen();
   const first = $('dlgBody').querySelector('input,select'); if (first) first.focus();
 }
 $('dlgForm').addEventListener('submit', e => { e.preventDefault(); if (dlgSubmit) dlgSubmit(); });
@@ -406,6 +414,8 @@ function drawState(){
   return { stale, text: `Last shuffled ${fmtDate(drawMeta.at)} for ${drawMeta.count} members.` };
 }
 
+const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 function renderAdmin(){
   const ds = drawState();
   $('drawInfo').textContent = ds.text;
@@ -424,15 +434,9 @@ function renderAdmin(){
       : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
     const self = m.id === me.id;
     return `<tr>
-      <td class="c-name"><b>${esc(fullName(m))}</b>${self ? ' <span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
-      <td class="c-role"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span></td>
-      <td class="c-draw">${drew}</td>
-      <td class="c-act"><div class="acts">
-        <button type="button" data-act="name" data-id="${esc(m.id)}">Edit</button>
-        <button type="button" data-act="pw" data-id="${esc(m.id)}">Change Password</button>
-        <button type="button" data-act="role" data-id="${esc(m.id)}">Set Level</button>
-        <button type="button" class="danger" data-act="remove" data-id="${esc(m.id)}">Remove</button>
-      </div></td></tr>`;
+      <td class="c-name"><b>${esc(fullName(m))}</b><button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
+      <td class="c-role"><button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button></td>
+      <td class="c-draw">${drew}</td></tr>`;
   }).join('');
 }
 
@@ -459,57 +463,92 @@ $('btnAdd').addEventListener('click', () => ask({
 $('rows').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const m = members.find(x => x.id === b.dataset.id); if (!m) return;
-  const name = fullName(m);
-  if (b.dataset.act === 'name') ask({
+  if (b.dataset.act === 'edit') openEdit(m);
+  if (b.dataset.act === 'role') openSetLevel(m);
+});
+
+function openEdit(m){
+  const name = fullName(m), self = m.id === me.id;
+  let unlocked = false, visible = false;
+  ask({
     title: `Edit ${name}`, text: 'Name changes take effect in the next shuffle.',
     fields: [{ id: 'first_name', label: 'First name', value: m.first_name, auto: 'off' },
              { id: 'last_name', label: 'Last name', value: m.last_name, auto: 'off' },
              { id: 'username', label: 'Username', value: m.username, auto: 'off', plain: true }],
+    extra: `<label for="df_pw">Password</label>
+      <div class="pwRow">
+        <input id="df_pw" type="password" autocomplete="new-password" placeholder="••••••••" disabled>
+        <button type="button" id="pwEye" class="iconBtn hidden" aria-label="Show password" title="Show password">${EYE_CLOSED}</button>
+        <button type="button" id="pwEdit" class="iconBtn" aria-label="Change password" title="Change password">${PENCIL}</button>
+      </div>
+      <p id="pwHint" class="hint">Passwords can't be viewed. Tap the pencil to set a new one.</p>
+      ${self ? '' : '<button type="button" id="dlgRemove" class="dlgRemove">Remove User</button>'}`,
+    onOpen: () => {
+      const pw = $('df_pw');
+      const paintEye = () => { pw.type = visible ? 'text' : 'password'; $('pwEye').innerHTML = visible ? EYE_OPEN : EYE_CLOSED; $('pwEye').setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); };
+      $('pwEdit').addEventListener('click', () => {
+        unlocked = !unlocked; visible = false; paintEye();
+        pw.disabled = !unlocked; pw.value = '';
+        pw.placeholder = unlocked ? 'New password (at least 8 characters)' : '••••••••';
+        $('pwEye').classList.toggle('hidden', !unlocked);
+        $('pwEdit').setAttribute('aria-label', unlocked ? 'Keep current password' : 'Change password');
+        $('pwEdit').title = unlocked ? 'Keep current password' : 'Change password';
+        $('pwEdit').innerHTML = unlocked ? CROSS : PENCIL;
+        $('pwHint').textContent = !unlocked ? "Passwords can't be viewed. Tap the pencil to set a new one."
+          : self ? 'This will become your new password.' : "This is a temporary password. They'll choose their own at next sign-in.";
+        if (unlocked) pw.focus();
+      });
+      $('pwEye').addEventListener('click', () => { visible = !visible; paintEye(); });
+      if (!self) $('dlgRemove').addEventListener('click', () => { $('dlg').close(); confirmRemove(m); });
+    },
     ok: 'Save',
     onOk: async v => {
       if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
       v.username = v.username.trim().toLowerCase();
       if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
+      const newPw = unlocked ? $('df_pw').value : '';
+      if (unlocked && newPw.length < MIN) throw new Error(`New passwords need at least ${MIN} characters. Tap the pencil again to keep the current one.`);
       await callFn('admin-users', { action: 'edit', id: m.id, ...v });
-      flash('Saved.', 'ok');
-      if (m.id === me.id) Object.assign(me, { first_name: v.first_name.trim(), last_name: v.last_name.trim(), username: v.username });
+      if (self) Object.assign(me, { first_name: v.first_name.trim(), last_name: v.last_name.trim(), username: v.username });
+      if (newPw) {
+        try { await callFn('admin-users', { action: 'set_password', id: m.id, password: newPw }); }
+        catch (err) { loadAdmin(); throw new Error(`The name was saved, but the password wasn't changed: ${err.message}`); }
+        if (self) await sb.auth.signInWithPassword({ email: authEmail(me.username), password: newPw });
+      }
+      flash(newPw ? `Saved ${v.first_name.trim()}'s details and new password.` : 'Saved.', 'ok');
       loadAdmin();
     }
   });
-  if (b.dataset.act === 'pw') ask({
-    title: `Change password for ${name}`,
-    text: m.id === me.id ? '' : "They'll be asked to choose their own password at next sign-in.",
-    fields: [{ id: 'password', label: 'New password (at least 8 characters)', type: 'text', auto: 'off' }],
-    ok: 'Change Password',
-    onOk: async v => {
-      if (v.password.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
-      await callFn('admin-users', { action: 'set_password', id: m.id, password: v.password });
-      flash(`Password changed for ${name}.`, 'ok');
-      if (m.id === me.id) await sb.auth.signInWithPassword({ email: authEmail(me.username), password: v.password });
-    }
-  });
-  if (b.dataset.act === 'role') ask({
-    title: `Set privilege level for ${name}`,
+}
+
+function openSetLevel(m){
+  const name = fullName(m);
+  ask({
+    title: `Set level for ${name}`,
     fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin'], value: m.role }],
     ok: 'Save',
     onOk: async v => {
+      if (v.role === m.role) return;
       await callFn('admin-users', { action: 'set_role', id: m.id, role: v.role });
       flash(`${name} is now ${v.role === 'Admin' ? 'an Admin' : 'a User'}.`, 'ok');
       if (m.id === me.id && v.role !== 'Admin') return enter();
       loadAdmin();
     }
   });
-  if (b.dataset.act === 'remove') ask({
+}
+
+function confirmRemove(m){
+  const name = fullName(m);
+  ask({
     title: `Remove ${name}?`, text: 'Their account will be deleted and they will no longer be able to sign in. This cannot be undone.',
     ok: 'Remove User', danger: true,
     onOk: async () => {
       await callFn('admin-users', { action: 'remove', id: m.id });
       flash(`${name} was removed.`, 'ok');
-      if (m.id === me.id) { await sb.auth.signOut(); clearHash(); return show('vLogin'); }
       loadAdmin();
     }
   });
-});
+}
 
 $('btnShuffle').addEventListener('click', () => ask({
   title: 'Shuffle Names?',
