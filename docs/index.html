@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Name Shuffle">
+<meta name="application-name" content="Name Shuffle">
+<meta name="theme-color" content="#8c1c3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Name Shuffle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, tidy, trustworthy: a group's own little service.
+   IDEA: slips drawn from a hat; each member's drawn name is a sealed slip (the hash) until revealed.
+   PICTURE: the members list itself, with sealed code slips beside each name.
+   COLOUR and TYPE: cranberry band, white paper, gold accent; Rubik.
+   LAYOUT: one column on phones, wider table for admins on larger screens. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f4,#1a0d12);--paper:light-dark(#fff,#2a1820);--ink:light-dark(#22141a,#f6eaee);
+--mute:light-dark(#6e5a62,#c4a9b3);--line:light-dark(#ead9df,#432a35);--field:light-dark(#fbf7f4,#1f1117);
+--red:#8c1c3a;--redInk:light-dark(#8c1c3a,#ff8fae);--gold:#f2b705;
+--ok:light-dark(#11734b,#5fd69f);--okBg:light-dark(#e8f6ef,#0f2a1f);--bad:light-dark(#b42318,#ff8a80);--badBg:light-dark(#fdecea,#3a1512);--warnBg:light-dark(#fff6d6,#3a2e08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 20px) max(5vw,16px) 56px}
+.hd{max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
+.who button{background:transparent;color:#fff;border-color:rgb(255 255 255 / .5)}
+main{max-width:960px;margin:-36px auto 0;padding:0 16px calc(env(safe-area-inset-bottom) + 48px)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 6px 24px rgb(60 10 25 / .08)}
+.narrow{max-width:440px;margin-inline:auto}
+h2{font-size:20px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+label{display:block;font-weight:500;font-size:14px;margin:12px 0 4px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button{font:inherit;font-weight:500;min-height:44px;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.gold{background:var(--gold);border-color:var(--gold);color:#22141a;font-weight:700}
+.danger{color:var(--bad)}
+.wide{width:100%;margin-top:16px;min-height:50px;font-size:17px}
+.link{background:none;border:0;color:var(--redInk);padding:0;min-height:44px;text-decoration:underline}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grow{flex:1}
+.msg{font-size:15px;border-radius:10px;padding:10px 12px;margin:12px 0 0}
+.msg.ok{background:var(--okBg);color:var(--ok)}.msg.bad{background:var(--badBg);color:var(--bad)}.msg.warn{background:var(--warnBg)}
+.msg:empty{display:none}
+.slip{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:14px;letter-spacing:.04em;background:var(--field);border:1.5px dashed var(--line);border-radius:8px;padding:3px 8px;white-space:nowrap}
+.slip.open{font-family:inherit;letter-spacing:0;border-style:solid;border-color:var(--gold);color:var(--redInk);font-weight:700}
+.mine{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.big{font-size:clamp(26px,6vw,36px);font-weight:800;color:var(--redInk);line-height:1.1}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 8px;border-bottom:1.5px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td .em{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;background:var(--field);border:1px solid var(--line)}
+.tag.admin{background:var(--red);border-color:var(--red);color:#fff}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button{min-height:40px;padding:6px 10px;font-size:14px}
+.st{font-size:13px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0 / .35)}
+dialog::backdrop{background:rgb(20 5 10 / .5)}
+dialog h3{margin:0 0 6px;font-size:20px}
+dialog p{margin:0 0 6px;color:var(--mute)}
+.hidden{display:none!important}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;margin:40px auto;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+@media(max-width:700px){
+ .grid2{grid-template-columns:1fr}
+ table.stack thead{display:none}
+ table.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+ table.stack td{border:0;padding:0}
+ table.stack td.c-name{grid-column:1}
+ table.stack td.c-role{grid-column:2;grid-row:1;text-align:right}
+ table.stack td.c-draw{grid-column:1/-1}
+ table.stack td.c-draw::before{content:"Drew: ";color:var(--mute);font-size:13px}
+ table.stack td.c-act{grid-column:1/-1}
+ .acts{justify-content:flex-start}
+}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<header><div class="hd">
+  <h1>Name Shuffle</h1>
+  <div id="who" class="who hidden">
+    <span id="whoName"></span>
+    <button id="btnMyPw" type="button">Change password</button>
+    <button id="btnOut" type="button">Sign out</button>
+  </div>
+</div></header>
+
+<main>
+  <div id="loading" class="spin" role="status" aria-label="Loading"></div>
+
+  <!-- Sign in -->
+  <section id="vLogin" class="card narrow hidden">
+    <h2>Sign in</h2>
+    <p class="sub">Use the username and password your group Admin gave you.</p>
+    <form id="fLogin" novalidate>
+      <label for="liUser">Username</label>
+      <input id="liUser" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+      <label for="liPw">Password</label>
+      <input id="liPw" type="password" autocomplete="current-password" required>
+      <button class="primary wide" type="submit">Sign in</button>
+    </form>
+    <p class="sub" style="margin:14px 0 0">Forgot your password? Ask an Admin to set a new one.</p>
+    <p id="liMsg" class="msg bad" role="alert"></p>
+  </section>
+
+  <!-- Choose a new password -->
+  <section id="vSetPw" class="card narrow hidden">
+    <h2>Choose your password</h2>
+    <p id="spSub" class="sub">Please choose a new password that only you know.</p>
+    <form id="fSetPw" novalidate>
+      <label for="spPw">New password (at least 8 characters)</label>
+      <input id="spPw" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="spPw2">Type it again</label>
+      <input id="spPw2" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="primary wide" type="submit">Save password</button>
+    </form>
+    <p id="spMsg" class="msg bad" role="alert"></p>
+  </section>
+
+  <!-- Signed in -->
+  <div id="vHome" class="hidden">
+    <section class="card">
+      <div class="mine">
+        <div>
+          <h2>Your drawn name</h2>
+          <p id="mineSub" class="sub" style="margin:0"></p>
+        </div>
+        <div id="mineBox"></div>
+      </div>
+    </section>
+
+    <section id="vAdmin" class="card hidden">
+      <div class="bar" style="margin-bottom:6px">
+        <h2 class="grow">Members</h2>
+        <button id="btnAdd" type="button">+ Add User</button>
+      </div>
+      <p id="drawInfo" class="sub"></p>
+      <div class="bar" style="margin-bottom:12px">
+        <button id="btnShuffle" class="primary" type="button">Shuffle Names</button>
+        <button id="btnReveal" class="gold" type="button">Reveal Names</button>
+      </div>
+      <p id="adMsg" class="msg" role="status"></p>
+      <div style="overflow-x:auto">
+        <table class="stack">
+          <thead><tr><th>Name</th><th>Level</th><th>Drew</th><th><span class="hidden">Actions</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form id="dlgForm" method="dialog" novalidate>
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody"></div>
+    <p id="dlgMsg" class="msg bad" role="alert"></p>
+    <div class="bar" style="margin-top:16px;justify-content:flex-end">
+      <button id="dlgCancel" type="button" value="cancel">Cancel</button>
+      <button id="dlgOk" class="primary" type="submit"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MIN = 8;
+const cfg = window.NAME_SHUFFLE_CONFIG || {};
+const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+
+let me = null, members = [], hashes = new Map(), drawMeta = null, revealed = null;
+
+const views = ['loading','vLogin','vSetPw','vHome'];
+function show(v){ views.forEach(x => $(x).classList.toggle('hidden', x !== v)); $('who').classList.toggle('hidden', v !== 'vHome'); }
+function note(el, text, kind){ el.textContent = text || ''; el.className = 'msg ' + (kind || 'bad'); }
+const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
+const authEmail = u => `${u}@users.invalid`; // sign-in id only; .invalid can never receive mail
+const fullName = p => `${p.first_name} ${p.last_name}`.trim();
+const fmtDate = d => new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
+
+async function callFn(name, body){
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (error) {
+    let msg = 'Something went wrong. Please try again.';
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
+    throw new Error(msg);
+  }
+  return data;
+}
+
+/* ---------- dialog helper ---------- */
+let dlgSubmit = null;
+function ask({ title, text = '', fields = [], ok = 'OK', danger = false, onOk }){
+  $('dlgTitle').textContent = title;
+  $('dlgBody').innerHTML = (text ? `<p>${esc(text)}</p>` : '') + fields.map(f => f.type === 'select'
+    ? `<label for="df_${f.id}">${esc(f.label)}</label><select id="df_${f.id}">${f.options.map(o => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<label for="df_${f.id}">${esc(f.label)}</label><input id="df_${f.id}" type="${f.type || 'text'}" ${f.auto ? `autocomplete="${f.auto}"` : ''} ${f.plain ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} value="${esc(f.value || '')}">`).join('');
+  $('dlgOk').textContent = ok;
+  $('dlgOk').className = danger ? 'primary' : 'primary';
+  $('dlgOk').style.background = danger ? 'var(--bad)' : '';
+  $('dlgOk').style.borderColor = danger ? 'var(--bad)' : '';
+  note($('dlgMsg'), '');
+  dlgSubmit = async () => {
+    const vals = Object.fromEntries(fields.map(f => [f.id, $('df_' + f.id).value]));
+    $('dlgOk').disabled = true;
+    try { await onOk(vals); $('dlg').close(); }
+    catch (e) { note($('dlgMsg'), e.message); }
+    finally { $('dlgOk').disabled = false; }
+  };
+  $('dlg').showModal();
+  const first = $('dlgBody').querySelector('input,select'); if (first) first.focus();
+}
+$('dlgForm').addEventListener('submit', e => { e.preventDefault(); if (dlgSubmit) dlgSubmit(); });
+$('dlgCancel').addEventListener('click', () => $('dlg').close());
+
+/* ---------- sign in / out ---------- */
+$('fLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  note($('liMsg'), '');
+  const username = $('liUser').value.trim().toLowerCase(), password = $('liPw').value;
+  if (!username || !password) return note($('liMsg'), 'Enter your username and password.');
+  const { error } = await sb.auth.signInWithPassword({ email: authEmail(username), password });
+  if (error) return note($('liMsg'), 'That username and password do not match.');
+  $('liPw').value = '';
+  enter();
+});
+$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; show('vLogin'); });
+
+/* ---------- passwords ---------- */
+async function saveOwnPassword(pw, pw2){
+  if (pw.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
+  if (pw !== pw2) throw new Error("The two passwords don't match.");
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) throw new Error(/different/i.test(error.message) ? 'Choose a password different from your current one.' : error.message);
+  await sb.rpc('mark_password_changed');
+}
+$('fSetPw').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { await saveOwnPassword($('spPw').value, $('spPw2').value); $('spPw').value = $('spPw2').value = ''; enter(); }
+  catch (err) { note($('spMsg'), err.message); }
+});
+$('btnMyPw').addEventListener('click', () => ask({
+  title: 'Change your password',
+  fields: [{ id: 'pw', label: 'New password (at least 8 characters)', type: 'password', auto: 'new-password' },
+           { id: 'pw2', label: 'Type it again', type: 'password', auto: 'new-password' }],
+  ok: 'Save password',
+  onOk: async v => { await saveOwnPassword(v.pw, v.pw2); flash('Your password was changed.', 'ok'); }
+}));
+
+/* ---------- main view ---------- */
+async function enter(){
+  show('loading');
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return show('vLogin');
+  const { data: p, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
+  if (error || !p) { await sb.auth.signOut(); show('vLogin'); return note($('liMsg'), 'Your account is not set up as a member. Contact your Admin.'); }
+  me = p;
+  $('whoName').textContent = `${fullName(me)} · ${me.role}`;
+  if (me.must_change_password) {
+    $('spSub').textContent = 'Welcome! Before you continue, choose a new password that only you know.';
+    return show('vSetPw');
+  }
+  show('vHome');
+  loadMine();
+  $('vAdmin').classList.toggle('hidden', me.role !== 'Admin');
+  if (me.role === 'Admin') loadAdmin();
+}
+
+async function loadMine(){
+  const { data } = await sb.rpc('my_assignment');
+  const a = data && data[0];
+  if (!a) { $('mineSub').textContent = "Names haven't been shuffled yet. Check back here later."; $('mineBox').innerHTML = ''; return; }
+  $('mineSub').textContent = `Drawn ${fmtDate(a.shuffled_at)}. Keep it a secret!`;
+  $('mineBox').innerHTML = '<button id="btnMine" class="gold" type="button">Show my name</button>';
+  $('btnMine').addEventListener('click', () => {
+    $('mineBox').innerHTML = `<div class="big"></div>`;
+    $('mineBox').firstChild.textContent = a.receiver_name;
+  });
+}
+
+async function loadAdmin(){
+  const [{ data: ps, error }, { data: hs }] = await Promise.all([
+    sb.from('profiles').select('*').order('last_name').order('first_name'),
+    sb.rpc('admin_assignment_hashes')
+  ]);
+  if (error) return flash('Could not load members.', 'bad');
+  members = ps || [];
+  hashes = new Map((hs || []).map(h => [h.giver, h]));
+  drawMeta = hs && hs[0] ? { at: hs[0].shuffled_at, count: hs[0].member_count } : null;
+  renderAdmin();
+}
+
+function drawState(){
+  if (!drawMeta) return { stale: false, text: 'Names have not been shuffled yet.' };
+  const missing = members.filter(m => !hashes.has(m.id)).length;
+  const lostReceiver = [...hashes.values()].some(h => !h.receiver_present);
+  const stale = missing > 0 || lostReceiver || hashes.size !== drawMeta.count;
+  return { stale, text: `Last shuffled ${fmtDate(drawMeta.at)} for ${drawMeta.count} members.` };
+}
+
+function renderAdmin(){
+  const ds = drawState();
+  $('drawInfo').textContent = ds.text;
+  if (ds.stale) flash('The group has changed since the last shuffle. Shuffle again so everyone is included.', 'warn');
+  $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
+  $('btnReveal').disabled = !drawMeta;
+  $('rows').innerHTML = members.map(m => {
+    const h = hashes.get(m.id);
+    const drew = !h ? '<span class="st">Not in this draw</span>'
+      : revealed ? `<span class="slip open">${esc(revealed.get(m.id) || '?')}</span>`
+      : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
+    const self = m.id === me.id;
+    return `<tr>
+      <td class="c-name"><b>${esc(fullName(m))}</b>${self ? ' <span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
+      <td class="c-role"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span></td>
+      <td class="c-draw">${drew}</td>
+      <td class="c-act"><div class="acts">
+        <button type="button" data-act="name" data-id="${esc(m.id)}">Edit</button>
+        <button type="button" data-act="pw" data-id="${esc(m.id)}">Change Password</button>
+        <button type="button" data-act="role" data-id="${esc(m.id)}">Set Level</button>
+        <button type="button" class="danger" data-act="remove" data-id="${esc(m.id)}">Remove</button>
+      </div></td></tr>`;
+  }).join('');
+}
+
+function flash(text, kind){ note($('adMsg'), text, kind); }
+
+/* ---------- admin actions ---------- */
+$('btnAdd').addEventListener('click', () => ask({
+  title: 'Add User', text: 'New users start at the User level and choose their own password the first time they sign in.',
+  fields: [{ id: 'first_name', label: 'First name', auto: 'off' }, { id: 'last_name', label: 'Last name', auto: 'off' },
+           { id: 'username', label: 'Username (3–30 letters, numbers, . _ -)', auto: 'off', plain: true },
+           { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' }],
+  ok: 'Add User',
+  onOk: async v => {
+    if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
+    v.username = v.username.trim().toLowerCase();
+    if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
+    if (v.password.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
+    await callFn('admin-users', { action: 'add', ...v });
+    flash(`${v.first_name.trim()} ${v.last_name.trim()} was added. Give them their username and temporary password.`, 'ok');
+    loadAdmin();
+  }
+}));
+
+$('rows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const m = members.find(x => x.id === b.dataset.id); if (!m) return;
+  const name = fullName(m);
+  if (b.dataset.act === 'name') ask({
+    title: `Edit ${name}`, text: 'Name changes take effect in the next shuffle.',
+    fields: [{ id: 'first_name', label: 'First name', value: m.first_name, auto: 'off' },
+             { id: 'last_name', label: 'Last name', value: m.last_name, auto: 'off' },
+             { id: 'username', label: 'Username', value: m.username, auto: 'off', plain: true }],
+    ok: 'Save',
+    onOk: async v => {
+      if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
+      v.username = v.username.trim().toLowerCase();
+      if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
+      await callFn('admin-users', { action: 'edit', id: m.id, ...v });
+      flash('Saved.', 'ok');
+      if (m.id === me.id) { Object.assign(me, { first_name: v.first_name.trim(), last_name: v.last_name.trim(), username: v.username }); $('whoName').textContent = `${fullName(me)} · ${me.role}`; }
+      loadAdmin();
+    }
+  });
+  if (b.dataset.act === 'pw') ask({
+    title: `Change password for ${name}`,
+    text: m.id === me.id ? '' : "They'll be asked to choose their own password at next sign-in.",
+    fields: [{ id: 'password', label: 'New password (at least 8 characters)', type: 'text', auto: 'off' }],
+    ok: 'Change Password',
+    onOk: async v => {
+      if (v.password.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
+      await callFn('admin-users', { action: 'set_password', id: m.id, password: v.password });
+      flash(`Password changed for ${name}.`, 'ok');
+      if (m.id === me.id) await sb.auth.signInWithPassword({ email: authEmail(me.username), password: v.password });
+    }
+  });
+  if (b.dataset.act === 'role') ask({
+    title: `Set privilege level for ${name}`,
+    fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin'], value: m.role }],
+    ok: 'Save',
+    onOk: async v => {
+      await callFn('admin-users', { action: 'set_role', id: m.id, role: v.role });
+      flash(`${name} is now ${v.role === 'Admin' ? 'an Admin' : 'a User'}.`, 'ok');
+      if (m.id === me.id && v.role !== 'Admin') return enter();
+      loadAdmin();
+    }
+  });
+  if (b.dataset.act === 'remove') ask({
+    title: `Remove ${name}?`, text: 'Their account will be deleted and they will no longer be able to sign in. This cannot be undone.',
+    ok: 'Remove User', danger: true,
+    onOk: async () => {
+      await callFn('admin-users', { action: 'remove', id: m.id });
+      flash(`${name} was removed.`, 'ok');
+      if (m.id === me.id) { await sb.auth.signOut(); return show('vLogin'); }
+      loadAdmin();
+    }
+  });
+});
+
+$('btnShuffle').addEventListener('click', () => ask({
+  title: 'Shuffle Names?',
+  text: `Everyone (${members.length} members) will be assigned another member's name, and each person can see the name they drew when they sign in.` + (drawMeta ? ' This replaces the current draw.' : ''),
+  ok: 'Shuffle Names',
+  onOk: async () => {
+    if (members.length < 2) throw new Error('At least 2 members are needed to shuffle.');
+    const r = await callFn('shuffle', {});
+    revealed = null;
+    await loadAdmin();
+    flash(`Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
+    loadMine();
+  }
+}));
+
+$('btnReveal').addEventListener('click', () => {
+  if (revealed) { revealed = null; renderAdmin(); return; }
+  ask({
+    title: 'Reveal Names', text: 'Enter your password to show the drawn names.',
+    fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
+    ok: 'Reveal Names',
+    onOk: async v => {
+      if (!v.password) throw new Error('Enter your password.');
+      const r = await callFn('reveal-names', { password: v.password });
+      revealed = new Map(r.names.map(n => [n.giver, n.receiver_name]));
+      renderAdmin();
+    }
+  });
+});
+
+/* ---------- start ---------- */
+if (!cfg.supabaseUrl) { show('vLogin'); note($('liMsg'), 'This app is not connected to its database yet.'); }
+else sb.auth.getSession().then(({ data }) => data.session ? enter() : show('vLogin'));
+}
+</script>
+</body>
+</html>
