@@ -100,6 +100,7 @@ dialog::backdrop{background:rgb(20 5 10 / .5)}
 dialog h3{margin:0 0 6px;font-size:20px}
 dialog p{margin:0 0 6px;color:var(--mute)}
 .ver{font-size:12px;color:var(--mute);text-align:center;margin:20px 0 0}
+.envTag{display:inline-block;vertical-align:middle;margin:-4px 0 0 10px;font-size:13px;font-weight:800;letter-spacing:.08em;line-height:1;padding:5px 8px;border-radius:6px;background:var(--gold);color:#22141a}
 .hidden{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;margin:40px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -163,7 +164,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 </head>
 <body>
 <header><div class="hd">
-  <h1>Name Shuffle</h1>
+  <h1>Name Shuffle<span id="envTag" class="envTag hidden">TEST</span></h1>
   <div id="hdBtns" class="hdBtns hidden">
     <button id="adminBtn" class="userBtn hidden" type="button" aria-label="Admin" title="Admin">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.6 7.5 10 4.4-1.4 7.5-5.3 7.5-10V5.6L12 2.8z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
@@ -302,7 +303,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.06.2';
+const APP_VERSION = '2026.12.07.1';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -324,6 +325,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MIN = 8;
 const cfg = window.NAME_SHUFFLE_CONFIG || {};
+if (cfg.env === 'test') { $('envTag').classList.remove('hidden'); document.title = 'Name Shuffle (Test)'; }
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
