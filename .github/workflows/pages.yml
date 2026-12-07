@@ -1,4 +1,5 @@
 # Publishes the site: the live app (main branch) at the site root and the test app (test branch) under /test/.
+# GitHub lets only the default branch publish, so a push to test asks main to run this workflow.
 name: Publish site
 on:
   push:
@@ -8,11 +9,19 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  relay:
+    if: github.ref == 'refs/heads/test'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
