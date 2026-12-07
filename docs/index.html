@@ -329,7 +329,7 @@ function route(){
   if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
   else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
   else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); loadEventDetail(); }
-  else { if (h) clearHash(); show('vHome'); }
+  else { if (h) clearHash(); show('vHome'); loadMine(); } // always fresh: events may have changed elsewhere
 }
 function setTab(t){
   $('tabMembers').setAttribute('aria-selected', String(t === 'members'));
@@ -339,6 +339,13 @@ function setTab(t){
 }
 function clearHash(){ if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 window.addEventListener('hashchange', route);
+// Coming back to the app: refresh what's on screen, in case something changed on another device.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !me || me.must_change_password) return;
+  if (!$('vHome').classList.contains('hidden')) loadMine();
+  else if (isAdmin() && !$('vAdminScr').classList.contains('hidden')) adminReady = loadAdmin();
+  else if (isAdmin() && !$('vEvent').classList.contains('hidden')) refreshEvent();
+});
 function note(el, text, kind){ el.textContent = text || ''; el.className = 'msg ' + (kind || 'bad'); }
 const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
 const authEmail = u => `${u}@users.invalid`; // sign-in id only; .invalid can never receive mail
@@ -440,13 +447,15 @@ async function enter(){
   }
   if (isAdmin()) adminReady = loadAdmin();
   route();
-  loadMine();
 }
 
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
+let mineSeq = 0;
 async function loadMine(){
+  const seq = ++mineSeq;
   const { data, error } = await sb.rpc('my_events');
+  if (seq !== mineSeq) return; // a newer load has started
   if (error) { $('evCards').innerHTML = '<section class="card"><p class="msg bad">Could not load your events. Please try again.</p></section>'; return; }
   const rows = data || [], active = rows.filter(r => !r.ended), past = rows.filter(r => r.ended).reverse();
   $('evCards').innerHTML = active.length ? active.map((r, i) => {
