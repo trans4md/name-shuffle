@@ -71,10 +71,11 @@ button:disabled{opacity:.55;cursor:default}
 .slip.open{font-family:inherit;letter-spacing:0;border-style:solid;border-color:var(--gold);color:var(--redInk);font-weight:700}
 .mine{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .big{font-size:clamp(26px,6vw,36px);font-weight:800;color:var(--redInk);line-height:1.1}
-.reveal{display:flex;align-items:center;gap:14px}
+.reveal{display:flex;align-items:center;gap:14px;width:100%}
+.reveal .big{flex:1;overflow-wrap:anywhere}
 .big.dots{color:var(--mute);letter-spacing:.12em}
-.eye{width:56px;height:56px;padding:0;border-radius:50%;flex:none;background:var(--gold);border-color:var(--gold);color:#22141a}
-.eye svg{width:30px;height:30px}
+.eye{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none;background:var(--gold);border-color:var(--gold);color:#22141a}
+.eye svg{width:23px;height:23px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 8px;border-bottom:1.5px solid var(--line)}
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -479,6 +480,7 @@ async function enter(){
   route();
 }
 
+const HIDDEN = '••••• •••••••'; // a first and last name, hidden
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
 let mineSeq = 0;
@@ -494,13 +496,13 @@ async function loadMine(){
       : `Your drawn name. Drawn ${fmtDay(new Date(r.shuffled_at).toLocaleDateString('en-CA'))}. Keep it a secret!`;
     return `<section class="card"><div class="mine">
       <div><h2>${esc(r.name)}</h2><p class="evWhen">Ends ${esc(fmtDay(r.end_date))}</p><p class="sub" style="margin:0">${esc(status)}</p></div>
-      ${r.in_draw ? `<div class="reveal"><div class="big dots" data-name="${i}" aria-hidden="true">• • • • •</div><button class="eye" type="button" data-eye="${i}" aria-pressed="false" aria-label="Show my name" title="Show my name">${EYE_CLOSED}</button></div>` : ''}
+      ${r.in_draw ? `<div class="reveal"><div class="big dots" data-name="${i}" aria-hidden="true">${HIDDEN}</div><button class="eye" type="button" data-eye="${i}" aria-pressed="false" aria-label="Show my name" title="Show my name">${EYE_CLOSED}</button></div>` : ''}
     </div></section>`;
   }).join('') : `<section class="card"><h2>No events yet</h2><p class="sub" style="margin:0">You're not in any events right now. You'll see them here when an Admin adds you.</p></section>`;
   $('evCards').querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click', () => {
     const r = active[b.dataset.eye], name = $('evCards').querySelector(`[data-name="${b.dataset.eye}"]`);
     const shown = b.getAttribute('aria-pressed') !== 'true';
-    name.textContent = shown ? r.receiver_name : '• • • • •';
+    name.textContent = shown ? r.receiver_name : HIDDEN;
     name.classList.toggle('dots', !shown); name.setAttribute('aria-hidden', String(!shown));
     b.innerHTML = shown ? EYE_OPEN : EYE_CLOSED; b.setAttribute('aria-pressed', String(shown));
     b.title = shown ? 'Hide my name' : 'Show my name'; b.setAttribute('aria-label', b.title);
