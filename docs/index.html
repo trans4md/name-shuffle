@@ -99,6 +99,7 @@ dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32p
 dialog::backdrop{background:rgb(20 5 10 / .5)}
 dialog h3{margin:0 0 6px;font-size:20px}
 dialog p{margin:0 0 6px;color:var(--mute)}
+.ver{font-size:12px;color:var(--mute);text-align:center;margin:20px 0 0}
 .hidden{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;margin:40px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -190,6 +191,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
     </form>
     <p class="sub" style="margin:14px 0 0">Forgot your password? Ask an Admin to set a new one.</p>
     <p id="liMsg" class="msg bad" role="alert"></p>
+    <p class="ver"></p>
   </section>
 
   <!-- Choose a new password -->
@@ -224,6 +226,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
     </div>
     <p id="uMsg" class="msg" role="status"></p>
     <p class="sub" style="margin:14px 0 0">To change your name or username, ask an Admin.</p>
+    <p class="ver"></p>
   </section>
 
   <!-- Admin screen (Admins only; the server enforces this too) -->
@@ -299,7 +302,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.06.1';
+const APP_VERSION = '2026.12.06.2';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -314,6 +317,7 @@ async function checkForUpdate(){
     location.replace(location.pathname + '?v=' + encodeURIComponent(version) + location.hash);
   } catch (e) { /* offline: try again next time */ }
 }
+document.querySelectorAll('.ver').forEach(el => { el.textContent = `Name Shuffle · Version ${APP_VERSION}`; });
 checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 const $ = id => document.getElementById(id);
