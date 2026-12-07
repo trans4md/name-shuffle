@@ -576,7 +576,7 @@ function renderAdmin(){
 
   const item = e => {
     const chip = e.ended ? '<span class="chip mute">Ended</span>'
-      : needsAttention(e) ? '<span class="chip warn">Needs reshuffle</span>'
+      : needsAttention(e) ? '<span class="chip warn">Reshuffle</span>'
       : e.shuffled_at ? '<span class="chip ok">Shuffled</span>' : '<span class="chip mute">Not shuffled</span>';
     const n = e.member_ids.length;
     return `<button type="button" class="evItem" data-ev="${esc(e.id)}"><span class="evMain"><b>${esc(e.name)}</b>
