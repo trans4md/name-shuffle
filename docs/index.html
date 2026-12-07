@@ -299,6 +299,23 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
+const APP_VERSION = '2026.12.06.1';
+/* Version check: an open app compares its version with the server's when it starts and whenever it
+   comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
+async function checkForUpdate(){
+  try {
+    if (document.getElementById('dlg')?.open) return; // don't interrupt someone mid-dialog
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const { version } = await r.json();
+    if (!version || version === APP_VERSION) return;
+    if (sessionStorage.getItem('ns-update-tried') === version) return; // tried once already: don't loop
+    sessionStorage.setItem('ns-update-tried', version);
+    location.replace(location.pathname + '?v=' + encodeURIComponent(version) + location.hash);
+  } catch (e) { /* offline: try again next time */ }
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MIN = 8;

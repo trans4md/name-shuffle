@@ -28,3 +28,8 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 
 ## Migrations
 Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`.
+
+## Publishing an update
+Run `scripts/set-version.sh` before committing changes to `docs/`. It gives the app a new version
+(`YYYY.MM.DD.N`) in `docs/version.json` and `docs/index.html`. Open apps check that file when they start
+or come back to the foreground, and reload themselves past any cached copy when the version differs.
