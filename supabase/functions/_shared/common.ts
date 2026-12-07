@@ -26,17 +26,17 @@ export const anonClient = () =>
 
 export type Profile = {
   id: string; first_name: string; last_name: string; username: string;
-  role: "User" | "Admin"; must_change_password: boolean;
+  role: "User" | "Admin" | "Owner"; must_change_password: boolean;
 };
 
-/** Returns the signed-in caller's profile, and requires the Admin level. */
+/** Returns the signed-in caller's profile, and requires the Admin level or above (Admin or Owner). */
 export async function requireAdmin(req: Request): Promise<Profile> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) throw new HttpError(401, "Please sign in.");
   const { data, error } = await service.auth.getUser(token);
   if (error || !data.user) throw new HttpError(401, "Your session has expired. Please sign in again.");
   const { data: p } = await service.from("profiles").select("*").eq("id", data.user.id).single();
-  if (!p || p.role !== "Admin") throw new HttpError(403, "Only Admins can do this.");
+  if (!p || (p.role !== "Admin" && p.role !== "Owner")) throw new HttpError(403, "Only Admins can do this.");
   return p as Profile;
 }
 
@@ -86,8 +86,12 @@ export async function passwordIsCorrect(username: string, password: string): Pro
   return !error;
 }
 
-export async function adminCount(): Promise<number> {
-  const { count } = await service.from("profiles").select("id", { count: "exact", head: true }).eq("role", "Admin");
+export const isOwner = (p: Pick<Profile, "role">) => p.role === "Owner";
+/** Admin and Owner accounts can be changed only by Owners (anyone can change their own password and name). */
+export const isPrivileged = (p: Pick<Profile, "role">) => p.role === "Admin" || p.role === "Owner";
+
+export async function ownerCount(): Promise<number> {
+  const { count } = await service.from("profiles").select("id", { count: "exact", head: true }).eq("role", "Owner");
   return count ?? 0;
 }
 

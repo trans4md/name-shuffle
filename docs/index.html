@@ -82,6 +82,8 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td .em{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .tag{display:inline-block;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;background:var(--field);border:1px solid var(--line)}
 .tag.admin{background:var(--red);border-color:var(--red);color:#fff}
+.tag.owner{background:var(--gold);border-color:var(--gold);color:#22141a;font-weight:700}
+span.tagBtn{display:inline-block}
 .penBtn{width:40px;height:44px;min-height:44px;padding:0;border:0;background:none;color:var(--redInk);vertical-align:middle;margin:-12px -6px -12px -4px}
 .penBtn svg{width:18px;height:18px}
 .tagBtn{position:relative;background:none;border:0;padding:10px 12px 6px 0;min-height:44px;color:inherit}
@@ -303,7 +305,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.07.2';
+const APP_VERSION = '2026.12.07.3';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -331,7 +333,13 @@ const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabase
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
-const isAdmin = () => !!me && me.role === 'Admin';
+const isAdmin = () => !!me && (me.role === 'Admin' || me.role === 'Owner'); // Admin screens: Admins and Owners
+const isOwnerMe = () => !!me && me.role === 'Owner';
+const privileged = m => m.role === 'Admin' || m.role === 'Owner';
+/* Admins manage Users; only Owners manage Admin and Owner accounts. Everyone may edit themselves. */
+const canManage = m => m.id === me.id || !privileged(m) || isOwnerMe();
+const tagClass = r => r === 'Owner' ? ' owner' : r === 'Admin' ? ' admin' : '';
+const aLevel = r => r === 'User' ? 'a User' : `an ${r}`;
 function show(v){
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
   $('hdBtns').classList.toggle('hidden', v !== 'vHome');
@@ -594,8 +602,10 @@ function renderAdmin(){
     const evs = events.filter(e => e.member_ids.includes(m.id));
     const evText = evs.length ? evs.map(e => esc(e.name) + (e.ended ? ' <span class="st">(ended)</span>' : '')).join(', ') : '<span class="st">None</span>';
     return `<tr>
-      <td class="c-name"><b>${esc(fullName(m))}</b><button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
-      <td class="c-role"><button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button></td>
+      <td class="c-name"><b>${esc(fullName(m))}</b>${canManage(m) ? `<button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>` : ' '}${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
+      <td class="c-role">${isOwnerMe()
+        ? `<button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button>`
+        : `<span class="tagBtn"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span></span>`}</td>
       <td class="c-ev">${evText}</td></tr>`;
   }).join('');
 
@@ -649,10 +659,12 @@ function flash(text, kind){ note($('adMsg'), text, kind); }
 
 /* ---------- admin actions ---------- */
 $('btnAdd').addEventListener('click', () => ask({
-  title: 'Add User', text: "New users start at the User level and choose their own password the first time they sign in. They aren't in any events until you add them to one.",
+  title: 'Add User',
+  text: (isOwnerMe() ? '' : 'New users start at the User level. ') + "They choose their own password the first time they sign in, and aren't in any events until you add them to one.",
   fields: [{ id: 'first_name', label: 'First name', auto: 'off' }, { id: 'last_name', label: 'Last name', auto: 'off' },
            { id: 'username', label: 'Username (3–30 letters, numbers, . _ -)', auto: 'off', plain: true },
-           { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' }],
+           { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' },
+           ...(isOwnerMe() ? [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: 'User' }] : [])],
   ok: 'Add User',
   onOk: async v => {
     if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
@@ -660,7 +672,7 @@ $('btnAdd').addEventListener('click', () => ask({
     if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
     if (v.password.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
     await callFn('admin-users', { action: 'add', ...v });
-    flash(`${v.first_name.trim()} ${v.last_name.trim()} was added. Give them their username and temporary password.`, 'ok');
+    flash(`${v.first_name.trim()} ${v.last_name.trim()} was added${v.role && v.role !== 'User' ? ` as ${aLevel(v.role)}` : ''}. Give them their username and temporary password.`, 'ok');
     loadAdmin();
   }
 }));
@@ -730,13 +742,14 @@ function openSetLevel(m){
   const name = fullName(m);
   ask({
     title: `Set level for ${name}`,
-    fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin'], value: m.role }],
+    text: 'Users see their own drawn names. Admins also manage Users and events. Owners can also change levels and manage Admin and Owner accounts.',
+    fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: m.role }],
     ok: 'Save',
     onOk: async v => {
       if (v.role === m.role) return;
       await callFn('admin-users', { action: 'set_role', id: m.id, role: v.role });
-      flash(`${name} is now ${v.role === 'Admin' ? 'an Admin' : 'a User'}.`, 'ok');
-      if (m.id === me.id && v.role !== 'Admin') return enter();
+      flash(`${name} is now ${aLevel(v.role)}.`, 'ok');
+      if (m.id === me.id) return enter(); // your own level changed: screens and buttons change with it
       loadAdmin();
     }
   });
