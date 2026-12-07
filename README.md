@@ -27,4 +27,4 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - New users, and users whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`.

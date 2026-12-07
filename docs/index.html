@@ -102,6 +102,47 @@ dialog p{margin:0 0 6px;color:var(--mute)}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;margin:40px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.tabs{display:flex;gap:4px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:4px;margin:2px 0 6px}
+.tabs button{flex:1;border:0;background:none;min-height:42px;border-radius:9px;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--paper);box-shadow:0 1px 4px rgb(0 0 0 / .14);font-weight:700;color:var(--redInk)}
+.tdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gold);margin-left:7px}
+.evItem{display:flex;width:100%;text-align:left;justify-content:flex-start;gap:10px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 2px;background:none;color:inherit}
+.evItem:hover{background:var(--field)}
+.evMain{display:flex;flex-direction:column;flex:1}
+.evMain b{font-size:17px}
+.chev{color:var(--mute);font-size:22px;line-height:1}
+.chip{flex:none;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;border:1px solid var(--line);white-space:nowrap}
+.chip.ok{background:var(--okBg);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warnBg);border-color:transparent}
+.chip.mute{color:var(--mute)}
+.subhead{font-size:13px;font-weight:500;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:22px 0 2px}
+.empty{color:var(--mute);padding:14px 0;margin:0}
+.evHead{display:flex;align-items:center;gap:2px}
+.evHead h2{margin:0}
+h3.sec{font-size:17px;margin:0}
+.mlist{list-style:none;margin:0;padding:0}
+.mlist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mlist .who{grid-column:1}
+.mlist .drew{grid-column:2;max-width:46vw;text-align:right}
+.mlist .drew .st{display:block;line-height:1.3}
+.mlist .iconBtn{grid-column:3}
+.mlist .iconBtn{border:0;background:none;color:var(--mute);margin:-6px -8px -6px 0}
+.mlist .iconBtn:hover{color:var(--bad)}
+.checks{max-height:min(46vh,360px);overflow:auto;margin:8px 0 4px;border-top:1px solid var(--line)}
+.checks label{display:flex;gap:12px;align-items:center;font-weight:400;font-size:16px;margin:0;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.checks input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--red)}
+.checks .em{color:var(--mute);font-size:14px}
+.evWhen{color:var(--mute);font-size:14px;margin:0 0 2px}
+details.past>summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
+details.past>summary::-webkit-details-marker,.pastEv summary::-webkit-details-marker{display:none}
+details.past>summary::after,.pastEv summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 6px 4px 12px;transition:transform .15s}
+details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+.pastEv{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.pastEv summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pastEv summary span{display:flex;flex-direction:column}
+.matches{list-style:none;margin:10px 0 0;padding:0}
+.matches li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.matches li span:last-child{font-weight:700;color:var(--redInk);text-align:right}
 @media(max-width:700px){
  .grid2{grid-template-columns:1fr}
  table.stack thead{display:none}
@@ -109,8 +150,8 @@ dialog p{margin:0 0 6px;color:var(--mute)}
  table.stack td{border:0;padding:0}
  table.stack td.c-name{grid-column:1}
  table.stack td.c-role{grid-column:2;grid-row:1;text-align:right}
- table.stack td.c-draw{grid-column:1/-1}
- table.stack td.c-draw::before{content:"Drew: ";color:var(--mute);font-size:13px}
+ table.stack td.c-ev{grid-column:1/-1;font-size:14px}
+ table.stack td.c-ev::before{content:"Events: ";color:var(--mute);font-size:13px}
 }
 </style>
 <script src="config.js"></script>
@@ -184,42 +225,58 @@ dialog p{margin:0 0 6px;color:var(--mute)}
   <!-- Admin screen (Admins only; the server enforces this too) -->
   <section id="vAdminScr" class="card hidden">
     <button id="btnBackAdmin" class="back" type="button">&larr; Back</button>
-    <div class="bar" style="margin-bottom:6px">
-      <h2 class="grow">Members</h2>
-      <button id="btnAdd" type="button">+ Add User</button>
-    </div>
-    <p id="drawInfo" class="sub"></p>
-    <p id="staleMsg" class="msg warn" role="status"></p>
-    <div class="bar" style="margin:12px 0">
-      <button id="btnReveal" class="gold" type="button">Reveal Names</button>
+    <div class="tabs" role="tablist" aria-label="Admin">
+      <button id="tabMembers" type="button" role="tab" aria-controls="pMembers">Members</button>
+      <button id="tabEvents" type="button" role="tab" aria-controls="pEvents">Events<span id="evDot" class="tdot hidden" aria-label="(needs attention)"></span></button>
     </div>
     <p id="adMsg" class="msg" role="status"></p>
-    <div style="overflow-x:auto">
-      <table class="stack">
-        <thead><tr><th>Name</th><th>Level</th><th>Drew</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
+    <div id="pMembers" role="tabpanel">
+      <div class="bar" style="margin:14px 0 6px">
+        <h2 class="grow">Members</h2>
+        <button id="btnAdd" type="button">+ Add User</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="stack">
+          <thead><tr><th>Name</th><th>Level</th><th>Events</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="pEvents" role="tabpanel" class="hidden">
+      <div class="bar" style="margin:14px 0 6px">
+        <h2 class="grow">Events</h2>
+        <button id="btnAddEvent" type="button">+ Add Event</button>
+      </div>
+      <div id="evList"></div>
     </div>
   </section>
 
-  <div id="vHome" class="hidden">
-    <section class="card">
-      <div class="mine">
-        <div>
-          <h2>Your drawn name</h2>
-          <p id="mineSub" class="sub" style="margin:0"></p>
-        </div>
-        <div id="mineBox"></div>
-      </div>
-    </section>
+  <!-- Event screen (Admins only) -->
+  <section id="vEvent" class="card hidden">
+    <button id="btnBackEvent" class="back" type="button">&larr; Events</button>
+    <div class="evHead"><h2 id="evName"></h2><button id="btnEditEvent" type="button" class="penBtn" aria-label="Edit event" title="Edit event"></button></div>
+    <p id="evSub" class="evWhen"></p>
+    <p id="evInfo" class="sub"></p>
+    <p id="evWarn" class="msg warn" role="status"></p>
+    <div id="evBtns" class="bar" style="margin:12px 0">
+      <button id="btnShuffle" class="primary" type="button">Shuffle Names</button>
+      <button id="btnReveal" class="gold" type="button">Reveal Names</button>
+    </div>
+    <p id="evMsg" class="msg" role="status"></p>
+    <div class="bar" style="margin:20px 0 4px">
+      <h3 class="sec grow" id="evCount">Members</h3>
+      <button id="btnAddMembers" type="button">+ Add Members</button>
+    </div>
+    <ul id="evRows" class="mlist"></ul>
+    <button id="btnRemoveEvent" type="button" class="dlgRemove">Remove Event</button>
+  </section>
 
-    <section id="shCard" class="card hidden">
-      <h2>Shuffle Names</h2>
-      <p id="shInfo" class="sub"></p>
-      <p id="shWarn" class="msg warn" role="status"></p>
-      <button id="btnShuffle" class="primary" type="button" style="margin-top:4px">Shuffle Names</button>
-      <p id="shMsg" class="msg" role="status"></p>
-    </section>
+  <div id="vHome" class="hidden">
+    <div id="evCards"></div>
+    <details id="pastBox" class="card past hidden">
+      <summary id="pastSum"></summary>
+      <div id="pastList"></div>
+    </details>
   </div>
 </main>
 
@@ -244,9 +301,9 @@ const MIN = 8;
 const cfg = window.NAME_SHUFFLE_CONFIG || {};
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
-let me = null, members = [], hashes = new Map(), drawMeta = null, revealed = null;
+let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
-const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr'];
+const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
 const isAdmin = () => !!me && me.role === 'Admin';
 function show(v){
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
@@ -265,11 +322,20 @@ function renderUser(){
 }
 function route(){
   if (!me || me.must_change_password) return;
-  const onAdmin = location.hash === '#admin' && isAdmin();
-  if (!onAdmin && revealed) { revealed = null; renderAdmin(); } // leaving the Admin screen hides revealed names
-  if (location.hash === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
-  else if (onAdmin) { note($('adMsg'), ''); show('vAdminScr'); }
-  else { if (location.hash === '#admin') clearHash(); show('vHome'); }
+  const h = location.hash;
+  const evId = isAdmin() && h.startsWith('#event=') ? decodeURIComponent(h.slice(7)) : null;
+  if (revealed && revealed.id !== evId) revealed = null; // leaving an event hides its revealed names
+  if (!evId) fromList = false;
+  if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
+  else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
+  else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); loadEventDetail(); }
+  else { if (h) clearHash(); show('vHome'); }
+}
+function setTab(t){
+  $('tabMembers').setAttribute('aria-selected', String(t === 'members'));
+  $('tabEvents').setAttribute('aria-selected', String(t === 'events'));
+  $('pMembers').classList.toggle('hidden', t !== 'members');
+  $('pEvents').classList.toggle('hidden', t !== 'events');
 }
 function clearHash(){ if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 window.addEventListener('hashchange', route);
@@ -278,6 +344,8 @@ const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
 const authEmail = u => `${u}@users.invalid`; // sign-in id only; .invalid can never receive mail
 const fullName = p => `${p.first_name} ${p.last_name}`.trim();
 const fmtDate = d => new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
+const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString([], {dateStyle:'medium'});
+const byName = (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name);
 
 async function callFn(name, body){
   const { data, error } = await sb.functions.invoke(name, { body });
@@ -332,6 +400,10 @@ const goHome = () => { if (history.length > 1 && location.hash) history.back(); 
 $('btnBack').addEventListener('click', goHome);
 $('btnBackAdmin').addEventListener('click', goHome);
 $('adminBtn').addEventListener('click', () => { location.hash = 'admin'; });
+$('tabMembers').addEventListener('click', () => location.replace('#admin'));
+$('tabEvents').addEventListener('click', () => location.replace('#events'));
+const backToEvents = () => { if (fromList) { fromList = false; history.back(); } else location.replace('#events'); };
+$('btnBackEvent').addEventListener('click', backToEvents);
 
 /* ---------- passwords ---------- */
 async function saveOwnPassword(pw, pw2){
@@ -366,85 +438,151 @@ async function enter(){
     $('spSub').textContent = 'Welcome! Before you continue, choose a new password that only you know.';
     return show('vSetPw');
   }
+  if (isAdmin()) adminReady = loadAdmin();
   route();
   loadMine();
-  $('shCard').classList.toggle('hidden', !isAdmin());
-  if (me.role === 'Admin') loadAdmin();
 }
 
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
 async function loadMine(){
-  const { data } = await sb.rpc('my_assignment');
-  const a = data && data[0];
-  if (!a) { $('mineSub').textContent = "Names haven't been shuffled yet. Check back here later."; $('mineBox').innerHTML = ''; return; }
-  $('mineSub').textContent = `Drawn ${fmtDate(a.shuffled_at)}. Keep it a secret!`;
-  $('mineBox').innerHTML = '<div class="reveal"><div id="mineName" class="big"></div><button id="btnMine" class="eye" type="button"></button></div>';
-  let shown = false;
-  const paint = () => {
-    $('mineName').textContent = shown ? a.receiver_name : '• • • • •';
-    $('mineName').classList.toggle('dots', !shown);
-    $('mineName').setAttribute('aria-hidden', String(!shown));
-    $('btnMine').innerHTML = shown ? EYE_OPEN : EYE_CLOSED;
-    $('btnMine').setAttribute('aria-label', shown ? 'Hide my name' : 'Show my name');
-    $('btnMine').title = shown ? 'Hide my name' : 'Show my name';
-    $('btnMine').setAttribute('aria-pressed', String(shown));
-  };
-  $('btnMine').addEventListener('click', () => { shown = !shown; paint(); });
-  paint();
+  const { data, error } = await sb.rpc('my_events');
+  if (error) { $('evCards').innerHTML = '<section class="card"><p class="msg bad">Could not load your events. Please try again.</p></section>'; return; }
+  const rows = data || [], active = rows.filter(r => !r.ended), past = rows.filter(r => r.ended).reverse();
+  $('evCards').innerHTML = active.length ? active.map((r, i) => {
+    const status = !r.shuffled_at ? "Names haven't been shuffled yet. Check back here later."
+      : !r.in_draw ? "You joined after names were shuffled. You'll get a name at the next shuffle."
+      : `Your drawn name. Drawn ${fmtDay(new Date(r.shuffled_at).toLocaleDateString('en-CA'))}. Keep it a secret!`;
+    return `<section class="card"><div class="mine">
+      <div><h2>${esc(r.name)}</h2><p class="evWhen">Ends ${esc(fmtDay(r.end_date))}</p><p class="sub" style="margin:0">${esc(status)}</p></div>
+      ${r.in_draw ? `<div class="reveal"><div class="big dots" data-name="${i}" aria-hidden="true">• • • • •</div><button class="eye" type="button" data-eye="${i}" aria-pressed="false" aria-label="Show my name" title="Show my name">${EYE_CLOSED}</button></div>` : ''}
+    </div></section>`;
+  }).join('') : `<section class="card"><h2>No events yet</h2><p class="sub" style="margin:0">You're not in any events right now. You'll see them here when an Admin adds you.</p></section>`;
+  $('evCards').querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click', () => {
+    const r = active[b.dataset.eye], name = $('evCards').querySelector(`[data-name="${b.dataset.eye}"]`);
+    const shown = b.getAttribute('aria-pressed') !== 'true';
+    name.textContent = shown ? r.receiver_name : '• • • • •';
+    name.classList.toggle('dots', !shown); name.setAttribute('aria-hidden', String(!shown));
+    b.innerHTML = shown ? EYE_OPEN : EYE_CLOSED; b.setAttribute('aria-pressed', String(shown));
+    b.title = shown ? 'Hide my name' : 'Show my name'; b.setAttribute('aria-label', b.title);
+  }));
+
+  $('pastBox').classList.toggle('hidden', !past.length);
+  $('pastSum').textContent = `Past events (${past.length})`;
+  $('pastList').innerHTML = past.map((r, i) => `<details class="pastEv" data-i="${i}">
+      <summary><span><b>${esc(r.name)}</b><span class="st">Ended ${esc(fmtDay(r.end_date))}</span></span></summary>
+      <p class="sub" style="margin:8px 0 0">${!r.shuffled_at ? 'Names were never shuffled for this event.' : r.in_draw ? `You drew <b>${esc(r.receiver_name)}</b>.` : "You weren't in this event's draw."}</p>
+      ${r.shuffled_at ? '<p class="st" style="margin:10px 0 0">Who drew whom</p><ul class="matches"><li><span class="st">Loading…</span></li></ul>' : ''}
+    </details>`).join('');
+  $('pastList').querySelectorAll('.pastEv').forEach(d => d.addEventListener('toggle', async () => {
+    const list = d.querySelector('.matches');
+    if (!d.open || !list || d.dataset.loaded) return;
+    const { data: ms, error: e } = await sb.rpc('event_matches', { p_event: past[d.dataset.i].event_id });
+    if (e) { list.innerHTML = '<li><span class="st">Could not load the list.</span></li>'; return; }
+    d.dataset.loaded = '1';
+    list.innerHTML = (ms || []).map(m => `<li><span>${esc(m.giver_name)}</span><span>${esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
+  }));
 }
 
 async function loadAdmin(){
-  const [{ data: ps, error }, { data: hs }] = await Promise.all([
+  const [{ data: ps, error }, { data: evs, error: e2 }] = await Promise.all([
     sb.from('profiles').select('*').order('last_name').order('first_name'),
-    sb.rpc('admin_assignment_hashes')
+    sb.rpc('admin_events')
   ]);
-  if (error) return flash('Could not load members.', 'bad');
+  if (error || e2) return flash('Could not load members and events.', 'bad');
   members = ps || [];
-  hashes = new Map((hs || []).map(h => [h.giver, h]));
-  drawMeta = hs && hs[0] ? { at: hs[0].shuffled_at, count: hs[0].member_count } : null;
+  events = evs || [];
   renderAdmin();
+  if (location.hash.startsWith('#event=')) renderEvent();
 }
+const evById = id => events.find(e => e.id === id);
+const memberById = id => members.find(m => m.id === id);
+const needsAttention = e => !e.ended && e.needs_reshuffle;
 
-function drawState(){
-  if (!drawMeta) return { stale: false, text: 'Names have not been shuffled yet.' };
-  const missing = members.filter(m => !hashes.has(m.id)).length;
-  const lostReceiver = [...hashes.values()].some(h => !h.receiver_present);
-  const stale = missing > 0 || lostReceiver || hashes.size !== drawMeta.count;
-  return { stale, text: `Last shuffled ${fmtDate(drawMeta.at)} for ${drawMeta.count} members.` };
+/* Loads the open event's codes, and its names once it has ended (no password needed then). */
+async function loadEventDetail(){
+  await adminReady;
+  const id = curEvent, ev = evById(id);
+  if (!ev) return;
+  const { data: hs } = await sb.rpc('admin_assignment_hashes', { p_event: id });
+  if (curEvent !== id) return;
+  hashes = new Map((hs || []).map(h => [h.giver, h]));
+  if (ev.ended && ev.shuffled_at && !(revealed && revealed.id === id)) {
+    try { const r = await callFn('reveal-names', { event_id: id }); if (curEvent === id) revealed = { id, names: new Map(r.names.map(n => [n.giver, n.receiver_name])) }; }
+    catch (e) { note($('evMsg'), e.message); }
+  }
+  renderEvent();
 }
+async function refreshEvent(){ await (adminReady = loadAdmin()); await loadEventDetail(); }
 
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 function renderAdmin(){
-  const ds = drawState();
-  $('drawInfo').textContent = ds.text;
-  $('shInfo').textContent = ds.text;
-  const warn = ds.stale ? 'The group has changed since the last shuffle. Shuffle again so everyone is included.' : '';
-  note($('staleMsg'), warn, 'warn');
-  note($('shWarn'), warn, 'warn');
-  $('adminDot').classList.toggle('hidden', !ds.stale);
-  if (ds.stale) note($('shMsg'), '');
-  $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
-  $('btnReveal').disabled = !drawMeta;
+  const attention = events.some(needsAttention);
+  $('adminDot').classList.toggle('hidden', !attention);
+  $('evDot').classList.toggle('hidden', !attention);
+
   $('rows').innerHTML = members.map(m => {
-    const h = hashes.get(m.id);
-    const drew = !h ? '<span class="st">Not in this draw</span>'
-      : revealed ? `<span class="slip open">${esc(revealed.get(m.id) || '?')}</span>`
-      : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
     const self = m.id === me.id;
+    const evs = events.filter(e => e.member_ids.includes(m.id));
+    const evText = evs.length ? evs.map(e => esc(e.name) + (e.ended ? ' <span class="st">(ended)</span>' : '')).join(', ') : '<span class="st">None</span>';
     return `<tr>
       <td class="c-name"><b>${esc(fullName(m))}</b><button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
       <td class="c-role"><button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button></td>
-      <td class="c-draw">${drew}</td></tr>`;
+      <td class="c-ev">${evText}</td></tr>`;
   }).join('');
+
+  const item = e => {
+    const chip = e.ended ? '<span class="chip mute">Ended</span>'
+      : needsAttention(e) ? '<span class="chip warn">Needs reshuffle</span>'
+      : e.shuffled_at ? '<span class="chip ok">Shuffled</span>' : '<span class="chip mute">Not shuffled</span>';
+    const n = e.member_ids.length;
+    return `<button type="button" class="evItem" data-ev="${esc(e.id)}"><span class="evMain"><b>${esc(e.name)}</b>
+      <span class="st">${e.ended ? 'Ended' : 'Ends'} ${esc(fmtDay(e.end_date))} · ${n} member${n === 1 ? '' : 's'}</span></span>${chip}<span class="chev" aria-hidden="true">›</span></button>`;
+  };
+  const act = events.filter(e => !e.ended), done = events.filter(e => e.ended);
+  $('evList').innerHTML = (act.length ? act.map(item).join('') : '<p class="empty">No active events. Tap + Add Event to create one.</p>')
+    + (done.length ? '<p class="subhead">Ended</p>' + done.map(item).join('') : '');
+}
+
+function renderEvent(){
+  const ev = evById(curEvent);
+  if (!ev) {
+    if (events.length || members.length) { flash('That event no longer exists.', 'bad'); location.replace('#events'); }
+    return;
+  }
+  $('evName').textContent = ev.name;
+  $('btnEditEvent').innerHTML = PENCIL;
+  $('evSub').textContent = ev.ended ? `Ended ${fmtDay(ev.end_date)}` : `Ends ${fmtDay(ev.end_date)} at 11:59 PM Central`;
+  $('evInfo').textContent = ev.ended
+    ? (ev.shuffled_at ? `Names were shuffled ${fmtDate(ev.shuffled_at)}. This event has ended, so names are shown and its members can't change. Choose a later end date to reopen it.`
+                      : "This event ended without a shuffle. Choose a later end date to reopen it.")
+    : ev.shuffled_at ? `Shuffled ${fmtDate(ev.shuffled_at)} for ${ev.draw_count} members.` : 'Names have not been shuffled yet.';
+  note($('evWarn'), needsAttention(ev) ? "Members have changed since the last shuffle. Everyone still in the draw keeps their name; shuffle again so the draw matches the members." : '', 'warn');
+  $('btnShuffle').classList.toggle('hidden', ev.ended);
+  $('btnReveal').classList.toggle('hidden', ev.ended || !ev.shuffled_at);
+  $('evBtns').classList.toggle('hidden', ev.ended);
+  $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
+  $('btnAddMembers').classList.toggle('hidden', ev.ended);
+  const list = ev.member_ids.map(memberById).filter(Boolean).sort(byName);
+  $('evCount').textContent = `Members (${list.length})`;
+  $('evRows').innerHTML = list.length ? list.map(m => {
+    const h = hashes.get(m.id);
+    const drew = !ev.shuffled_at ? ''
+      : !h ? `<span class="st">${ev.ended ? 'Not in the draw' : 'Gets a name at the next shuffle'}</span>`
+      : revealed ? `<span class="slip open">${esc(revealed.names.get(m.id) || '?')}</span>`
+      : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
+    return `<li><div class="who"><b>${esc(fullName(m))}</b>${m.id === me.id ? ' <span class="st">(you)</span>' : ''}<div class="em st">@${esc(m.username)}</div></div>
+      ${drew ? `<div class="drew">${drew}</div>` : ''}
+      ${ev.ended ? '' : `<button type="button" class="iconBtn" data-rm="${esc(m.id)}" aria-label="Remove ${esc(fullName(m))} from this event" title="Remove from event">${CROSS}</button>`}</li>`;
+  }).join('') : `<li><span class="st">No members yet.${ev.ended ? '' : ' Tap + Add Members.'}</span></li>`;
 }
 
 function flash(text, kind){ note($('adMsg'), text, kind); }
 
 /* ---------- admin actions ---------- */
 $('btnAdd').addEventListener('click', () => ask({
-  title: 'Add User', text: 'New users start at the User level and choose their own password the first time they sign in.',
+  title: 'Add User', text: "New users start at the User level and choose their own password the first time they sign in. They aren't in any events until you add them to one.",
   fields: [{ id: 'first_name', label: 'First name', auto: 'off' }, { id: 'last_name', label: 'Last name', auto: 'off' },
            { id: 'username', label: 'Username (3–30 letters, numbers, . _ -)', auto: 'off', plain: true },
            { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' }],
@@ -537,46 +675,149 @@ function openSetLevel(m){
   });
 }
 
+const pwField = '<label for="df_xpw">Your password</label><input id="df_xpw" type="password" autocomplete="current-password">';
+const xpw = () => { const v = $('df_xpw').value; if (!v) throw new Error('Enter your password to confirm.'); return v; };
+const listNames = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
 function confirmRemove(m){
   const name = fullName(m);
+  const shuffled = events.filter(e => e.shuffled_at && e.member_ids.includes(m.id));
   ask({
-    title: `Remove ${name}?`, text: 'Their account will be deleted and they will no longer be able to sign in. This cannot be undone.',
+    title: `Remove ${name}?`,
+    text: 'Their account will be deleted and they will no longer be able to sign in. This cannot be undone.'
+      + (shuffled.length ? ` ${name} is in ${listNames(shuffled.map(e => e.name))}, which ${shuffled.length > 1 ? 'have' : 'has'} already been shuffled. Enter your password to confirm.` : ''),
+    extra: shuffled.length ? pwField : '',
     ok: 'Remove User', danger: true,
     onOk: async () => {
-      await callFn('admin-users', { action: 'remove', id: m.id });
+      await callFn('admin-users', { action: 'remove', id: m.id, ...(shuffled.length ? { password: xpw() } : {}) });
       flash(`${name} was removed.`, 'ok');
       loadAdmin();
     }
   });
 }
 
-$('btnShuffle').addEventListener('click', () => ask({
-  title: 'Shuffle Names?',
-  text: `Everyone (${members.length} members) will be assigned another member's name, and each person can see the name they drew when they sign in.` + (drawMeta ? ' This replaces the current draw.' : ''),
-  fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
-  ok: 'Shuffle Names',
-  onOk: async v => {
-    if (members.length < 2) throw new Error('At least 2 members are needed to shuffle.');
-    if (!v.password) throw new Error('Enter your password to shuffle.');
-    const r = await callFn('shuffle', { password: v.password });
-    revealed = null;
-    await loadAdmin();
-    note($('shMsg'), `Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
-    loadMine();
-  }
+/* ---------- events ---------- */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function eventForm(title, ok, ev, onSave){
+  ask({
+    title, ok,
+    text: 'The event ends at 11:59 PM Central time on its end date.' + (ev && ev.ended ? ' Choosing a later date reopens it.' : ''),
+    fields: [{ id: 'name', label: 'Event name', value: ev ? ev.name : '', auto: 'off' },
+             { id: 'end_date', label: 'End date', type: 'date', value: ev ? ev.end_date : '' }],
+    onOk: async v => {
+      v.name = v.name.trim();
+      if (!v.name) throw new Error('Enter an event name.');
+      if (!DATE_RE.test(v.end_date)) throw new Error('Choose an end date.');
+      await onSave(v);
+    }
+  });
+}
+$('btnAddEvent').addEventListener('click', () => eventForm('Add Event', 'Add Event', null, async v => {
+  const r = await callFn('events', { action: 'add', ...v });
+  flash('', 'ok');
+  await (adminReady = loadAdmin());
+  curEvent = r.id; hashes = new Map(); fromList = true; location.hash = 'event=' + r.id;
+  note($('evMsg'), `${v.name} was added. Next, add its members.`, 'ok');
 }));
+$('evList').addEventListener('click', e => {
+  const b = e.target.closest('[data-ev]'); if (!b) return;
+  note($('adMsg'), ''); fromList = true; location.hash = 'event=' + b.dataset.ev;
+});
+$('btnEditEvent').addEventListener('click', () => {
+  const ev = evById(curEvent); if (!ev) return;
+  eventForm('Edit Event', 'Save', ev, async v => {
+    await callFn('events', { action: 'edit', id: ev.id, ...v });
+    revealed = null;
+    await refreshEvent();
+    const now = evById(ev.id);
+    note($('evMsg'), now && ev.ended && !now.ended ? 'Saved. The event is open again.' : now && !ev.ended && now.ended ? 'Saved. The event has ended.' : 'Saved.', 'ok');
+  });
+});
+$('btnRemoveEvent').addEventListener('click', () => {
+  const ev = evById(curEvent); if (!ev) return;
+  ask({
+    title: `Remove ${ev.name}?`,
+    text: 'This deletes the event, its member list and its draw. Members keep their accounts. This cannot be undone.'
+      + (ev.shuffled_at ? ' Names have already been shuffled for this event, so enter your password to confirm.' : ''),
+    extra: ev.shuffled_at ? pwField : '',
+    ok: 'Remove Event', danger: true,
+    onOk: async () => {
+      await callFn('events', { action: 'remove', id: ev.id, ...(ev.shuffled_at ? { password: xpw() } : {}) });
+      await (adminReady = loadAdmin());
+      backToEvents();
+      flash(`${ev.name} was removed.`, 'ok');
+    }
+  });
+});
+$('btnAddMembers').addEventListener('click', () => {
+  const ev = evById(curEvent); if (!ev) return;
+  const others = members.filter(m => !ev.member_ids.includes(m.id)).sort(byName);
+  if (!others.length) return note($('evMsg'), 'Everyone is already in this event.', 'ok');
+  ask({
+    title: 'Add Members', ok: 'Add',
+    text: ev.shuffled_at ? "Names have already been shuffled for this event. People you add won't get a name until you shuffle again. Enter your password to confirm." : `Choose who to add to ${ev.name}.`,
+    extra: `<div class="checks">${others.map(m => `<label><input type="checkbox" value="${esc(m.id)}"><span><b>${esc(fullName(m))}</b> <span class="em">@${esc(m.username)}</span></span></label>`).join('')}</div>`
+      + (ev.shuffled_at ? pwField : ''),
+    onOk: async () => {
+      const ids = [...$('dlgBody').querySelectorAll('.checks input:checked')].map(c => c.value);
+      if (!ids.length) throw new Error('Choose at least one person.');
+      await callFn('events', { action: 'add_members', id: ev.id, user_ids: ids, ...(ev.shuffled_at ? { password: xpw() } : {}) });
+      await refreshEvent();
+      note($('evMsg'), `Added ${ids.length} member${ids.length === 1 ? '' : 's'}.` + (ev.shuffled_at ? ' Shuffle again to give them a name.' : ''), 'ok');
+    }
+  });
+});
+$('evRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  const ev = evById(curEvent), m = memberById(b.dataset.rm); if (!ev || !m) return;
+  const name = fullName(m);
+  ask({
+    title: `Remove ${name} from ${ev.name}?`,
+    text: ev.shuffled_at
+      ? `Names have already been shuffled for this event. ${m.first_name} will no longer see a name for it, and whoever drew ${m.first_name} will need a new name when you shuffle again. Enter your password to confirm.`
+      : `${m.first_name} won't be included when names are shuffled. Their account isn't affected.`,
+    extra: ev.shuffled_at ? pwField : '',
+    ok: 'Remove', danger: true,
+    onOk: async () => {
+      await callFn('events', { action: 'remove_members', id: ev.id, user_ids: [m.id], ...(ev.shuffled_at ? { password: xpw() } : {}) });
+      await refreshEvent();
+      note($('evMsg'), `${name} was removed from ${ev.name}.`, 'ok');
+    }
+  });
+});
+
+$('btnShuffle').addEventListener('click', () => {
+  const ev = evById(curEvent); if (!ev) return;
+  const n = ev.member_ids.length;
+  if (n < 2) return note($('evMsg'), 'At least 2 members are needed to shuffle.');
+  ask({
+    title: 'Shuffle Names?',
+    text: `All ${n} members of ${ev.name} will be assigned another member's name, and each person can see the name they drew when they sign in.` + (ev.shuffled_at ? ' This replaces the current draw.' : ''),
+    fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
+    ok: 'Shuffle Names',
+    onOk: async v => {
+      if (!v.password) throw new Error('Enter your password to shuffle.');
+      const r = await callFn('shuffle', { event_id: ev.id, password: v.password });
+      revealed = null;
+      await refreshEvent();
+      note($('evMsg'), `Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
+      loadMine();
+    }
+  });
+});
 
 $('btnReveal').addEventListener('click', () => {
-  if (revealed) { revealed = null; renderAdmin(); return; }
+  if (revealed) { revealed = null; renderEvent(); return; }
+  const id = curEvent;
   ask({
     title: 'Reveal Names', text: 'Enter your password to show the drawn names.',
     fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
     ok: 'Reveal Names',
     onOk: async v => {
       if (!v.password) throw new Error('Enter your password.');
-      const r = await callFn('reveal-names', { password: v.password });
-      revealed = new Map(r.names.map(n => [n.giver, n.receiver_name]));
-      renderAdmin();
+      const r = await callFn('reveal-names', { event_id: id, password: v.password });
+      revealed = { id, names: new Map(r.names.map(n => [n.giver, n.receiver_name])) };
+      renderEvent();
     }
   });
 });
