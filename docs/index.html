@@ -328,8 +328,38 @@ function route(){
   if (!evId) fromList = false;
   if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
   else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
-  else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); loadEventDetail(); }
-  else { if (h) clearHash(); show('vHome'); loadMine(); } // always fresh: events may have changed elsewhere
+  else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); }
+  else { if (h) clearHash(); show('vHome'); }
+  refreshScreen(); // every screen reloads when shown: other Admins may have changed things
+}
+/* Reloads what the current screen shows, plus the signed-in person's own details. */
+async function refreshScreen(){
+  if (!(await refreshMe())) return;
+  const h = location.hash;
+  if (h === '#account') renderUser();
+  else if (isAdmin() && (h === '#admin' || h === '#events')) adminReady = loadAdmin();
+  else if (isAdmin() && h.startsWith('#event=')) refreshEvent();
+  else { loadMine(); if (isAdmin()) adminReady = loadAdmin(); }
+}
+/* Re-reads my own profile; returns false when that changed which screen should show. */
+async function refreshMe(){
+  if (!me) return false;
+  const { data: p, error } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  if (error) return true; // e.g. offline: keep what's shown
+  if (!me) return false;
+  if (!p) {
+    await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin');
+    note($('liMsg'), 'Your account was removed. Contact your Admin.'); return false;
+  }
+  const wasAdmin = isAdmin();
+  me = p;
+  if (me.must_change_password) { enter(); return false; } // an Admin set a new password for you
+  if (wasAdmin !== isAdmin()) {
+    $('adminBtn').classList.toggle('hidden', !isAdmin());
+    if (!isAdmin()) { $('adminDot').classList.add('hidden'); revealed = null; events = []; members = []; }
+    route(); return false;
+  }
+  return true;
 }
 function setTab(t){
   $('tabMembers').setAttribute('aria-selected', String(t === 'members'));
@@ -342,9 +372,7 @@ window.addEventListener('hashchange', route);
 // Coming back to the app: refresh what's on screen, in case something changed on another device.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !me || me.must_change_password) return;
-  if (!$('vHome').classList.contains('hidden')) loadMine();
-  else if (isAdmin() && !$('vAdminScr').classList.contains('hidden')) adminReady = loadAdmin();
-  else if (isAdmin() && !$('vEvent').classList.contains('hidden')) refreshEvent();
+  refreshScreen();
 });
 function note(el, text, kind){ el.textContent = text || ''; el.className = 'msg ' + (kind || 'bad'); }
 const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
@@ -445,7 +473,6 @@ async function enter(){
     $('spSub').textContent = 'Welcome! Before you continue, choose a new password that only you know.';
     return show('vSetPw');
   }
-  if (isAdmin()) adminReady = loadAdmin();
   route();
 }
 
@@ -493,11 +520,14 @@ async function loadMine(){
   }));
 }
 
+let adminSeq = 0;
 async function loadAdmin(){
+  const seq = ++adminSeq;
   const [{ data: ps, error }, { data: evs, error: e2 }] = await Promise.all([
     sb.from('profiles').select('*').order('last_name').order('first_name'),
     sb.rpc('admin_events')
   ]);
+  if (seq !== adminSeq) return; // a newer load has started
   if (error || e2) return flash('Could not load members and events.', 'bad');
   members = ps || [];
   events = evs || [];
@@ -557,7 +587,7 @@ function renderAdmin(){
 function renderEvent(){
   const ev = evById(curEvent);
   if (!ev) {
-    if (events.length || members.length) { flash('That event no longer exists.', 'bad'); location.replace('#events'); }
+    if ((events.length || members.length) && location.hash === '#event=' + encodeURIComponent(curEvent)) { flash('That event no longer exists.', 'bad'); backToEvents(); }
     return;
   }
   $('evName').textContent = ev.name;
@@ -752,6 +782,7 @@ $('btnRemoveEvent').addEventListener('click', () => {
     ok: 'Remove Event', danger: true,
     onOk: async () => {
       await callFn('events', { action: 'remove', id: ev.id, ...(ev.shuffled_at ? { password: xpw() } : {}) });
+      curEvent = null; // this screen leaves on its own below
       await (adminReady = loadAdmin());
       backToEvents();
       flash(`${ev.name} was removed.`, 'ok');
