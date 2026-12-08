@@ -82,6 +82,8 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td .em{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .tag{display:inline-block;font-size:13px;font-weight:500;border-radius:99px;padding:2px 10px;background:var(--field);border:1px solid var(--line)}
 .tag.admin{background:var(--red);border-color:var(--red);color:#fff}
+.tag.owner{background:var(--gold);border-color:var(--gold);color:#22141a;font-weight:700}
+span.tagBtn{display:inline-block}
 .penBtn{width:40px;height:44px;min-height:44px;padding:0;border:0;background:none;color:var(--redInk);vertical-align:middle;margin:-12px -6px -12px -4px}
 .penBtn svg{width:18px;height:18px}
 .tagBtn{position:relative;background:none;border:0;padding:10px 12px 6px 0;min-height:44px;color:inherit}
@@ -113,6 +115,12 @@ dialog p{margin:0 0 6px;color:var(--mute)}
 .evItem:hover{background:var(--field)}
 .evMain{display:flex;flex-direction:column;gap:4px;flex:1}
 .evMain b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.evs summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;min-height:32px;color:var(--mute);font-size:14px}
+.evs summary::-webkit-details-marker{display:none}
+.evs summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 0 3px 9px;transition:transform .15s}
+.evs[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+.evs ul{margin:2px 0 4px;padding-left:18px;font-size:14px}
+.evs li{margin:2px 0}
 .evMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .evMeta .chip{margin-left:auto;font-size:12px;padding:1px 8px}
 .evMeta .st{white-space:nowrap}
@@ -138,6 +146,7 @@ h3.sec{font-size:17px;margin:0}
 .checks label{display:flex;gap:12px;align-items:center;font-weight:400;font-size:16px;margin:0;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
 .checks input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--red)}
 .checks .em{color:var(--mute);font-size:14px}
+.checks label.all{border-bottom:1.5px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
 .evWhen{color:var(--mute);font-size:14px;margin:0 0 2px}
 details.past>summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
 details.past>summary::-webkit-details-marker,.pastEv summary::-webkit-details-marker{display:none}
@@ -157,7 +166,6 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
  table.stack td.c-name{grid-column:1}
  table.stack td.c-role{grid-column:2;grid-row:1;text-align:right}
  table.stack td.c-ev{grid-column:1/-1;font-size:14px}
- table.stack td.c-ev::before{content:"Events: ";color:var(--mute);font-size:13px}
 }
 </style>
 <script src="config.js"></script>
@@ -169,6 +177,9 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
     <button id="adminBtn" class="userBtn hidden" type="button" aria-label="Admin" title="Admin">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.6 7.5 10 4.4-1.4 7.5-5.3 7.5-10V5.6L12 2.8z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
       <span id="adminDot" class="dot hidden"></span>
+    </button>
+  <button id="homeBtn" class="userBtn hidden" type="button" data-home aria-label="Home" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
     </button>
   <button id="userBtn" class="userBtn" type="button" aria-label="Your account" title="Your account">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
@@ -303,7 +314,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.07.1';
+const APP_VERSION = '2026.12.07.7';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -328,14 +339,24 @@ const cfg = window.NAME_SHUFFLE_CONFIG || {};
 if (cfg.env === 'test') { $('envTag').classList.remove('hidden'); document.title = 'Name Shuffle (Test)'; }
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
+let adminFromHome = false, accountFromHome = false;
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
-const isAdmin = () => !!me && me.role === 'Admin';
+const isAdmin = () => !!me && (me.role === 'Admin' || me.role === 'Owner'); // Admin screens: Admins and Owners
+const isOwnerMe = () => !!me && me.role === 'Owner';
+const privileged = m => m.role === 'Admin' || m.role === 'Owner';
+/* Admins manage Users; only Owners manage Admin and Owner accounts. Everyone may edit themselves. */
+const canManage = m => m.id === me.id || !privileged(m) || isOwnerMe();
+const tagClass = r => r === 'Owner' ? ' owner' : r === 'Admin' ? ' admin' : '';
+const aLevel = r => r === 'User' ? 'a User' : `an ${r}`;
 function show(v){
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
-  $('hdBtns').classList.toggle('hidden', v !== 'vHome');
-  $('adminBtn').classList.toggle('hidden', !isAdmin());
+  const onAdmin = v === 'vAdminScr' || v === 'vEvent' || v === 'vUser'; // screens with the Home icon
+  $('hdBtns').classList.toggle('hidden', v !== 'vHome' && !onAdmin);
+  $('adminBtn').classList.toggle('hidden', v !== 'vHome' || !isAdmin()); // home screen: Admin and account icons
+  $('userBtn').classList.toggle('hidden', v !== 'vHome');
+  $('homeBtn').classList.toggle('hidden', !onAdmin);                     // Admin screens: Home icon
   window.scrollTo(0, 0);
 }
 /* User screen: shown when the address ends in #account, so the phone's Back gesture returns to the main screen */
@@ -356,7 +377,7 @@ function route(){
   if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
   else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
   else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); }
-  else { if (h) clearHash(); show('vHome'); }
+  else { if (h) clearHash(); adminFromHome = accountFromHome = false; show('vHome'); }
   refreshScreen(); // every screen reloads when shown: other Admins may have changed things
 }
 /* Reloads what the current screen shows, plus the signed-in person's own details. */
@@ -457,11 +478,19 @@ $('fLogin').addEventListener('submit', async e => {
   enter();
 });
 $('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
-$('userBtn').addEventListener('click', () => { location.hash = 'account'; });
+$('userBtn').addEventListener('click', () => { accountFromHome = true; location.hash = 'account'; });
 const goHome = () => { if (history.length > 1 && location.hash) history.back(); else { clearHash(); route(); } };
 $('btnBack').addEventListener('click', goHome);
 $('btnBackAdmin').addEventListener('click', goHome);
-$('adminBtn').addEventListener('click', () => { location.hash = 'admin'; });
+$('adminBtn').addEventListener('click', () => { adminFromHome = true; location.hash = 'admin'; });
+/* Home button on the Admin screens: step back through the app's own history when it can, so the phone's
+   Back gesture doesn't return to the Admin screen afterwards. */
+document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', () => {
+  const onEvent = location.hash.startsWith('#event=');
+  const steps = location.hash === '#account' ? (accountFromHome ? 1 : 0)
+    : onEvent ? (fromList && adminFromHome ? 2 : 0) : (adminFromHome ? 1 : 0);
+  if (steps) history.go(-steps); else { clearHash(); route(); }
+}));
 $('tabMembers').addEventListener('click', () => location.replace('#admin'));
 $('tabEvents').addEventListener('click', () => location.replace('#events'));
 const backToEvents = () => { if (fromList) { fromList = false; history.back(); } else location.replace('#events'); };
@@ -512,7 +541,10 @@ async function loadMine(){
   const { data, error } = await sb.rpc('my_events');
   if (seq !== mineSeq) return; // a newer load has started
   if (error) { $('evCards').innerHTML = '<section class="card"><p class="msg bad">Could not load your events. Please try again.</p></section>'; return; }
-  const rows = data || [], active = rows.filter(r => !r.ended), past = rows.filter(r => r.ended).reverse();
+  const rows = data || [];
+  const byEnd = (a, b) => a.end_date.localeCompare(b.end_date) || a.name.localeCompare(b.name);
+  const active = rows.filter(r => !r.ended).sort(byEnd);                    // soonest first
+  const past = rows.filter(r => r.ended).sort((a, b) => byEnd(b, a));       // most recent first
   $('evCards').innerHTML = active.length ? active.map((r, i) => {
     const status = !r.shuffled_at ? "Names haven't been shuffled yet. Check back here later."
       : !r.in_draw ? "You joined after names were shuffled. You'll get a name at the next shuffle."
@@ -592,10 +624,16 @@ function renderAdmin(){
   $('rows').innerHTML = members.map(m => {
     const self = m.id === me.id;
     const evs = events.filter(e => e.member_ids.includes(m.id));
-    const evText = evs.length ? evs.map(e => esc(e.name) + (e.ended ? ' <span class="st">(ended)</span>' : '')).join(', ') : '<span class="st">None</span>';
+    // Collapsed by default; stays open across refreshes once opened.
+    const evText = evs.length
+      ? `<details class="evs" data-mid="${esc(m.id)}"${openEvs.has(m.id) ? ' open' : ''}><summary>Events (${evs.length})</summary><ul>${
+          [...evs].sort((a, b) => b.end_date.localeCompare(a.end_date)).map(e => `<li>${esc(e.name)}${e.ended ? ' <span class="st">(ended)</span>' : ''}</li>`).join('')}</ul></details>`
+      : '<span class="st">Events: None</span>';
     return `<tr>
-      <td class="c-name"><b>${esc(fullName(m))}</b><button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
-      <td class="c-role"><button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${m.role === 'Admin' ? ' admin' : ''}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button></td>
+      <td class="c-name"><b>${esc(fullName(m))}</b>${canManage(m) ? `<button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>` : ' '}${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
+      <td class="c-role">${isOwnerMe()
+        ? `<button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button>`
+        : `<span class="tagBtn"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span></span>`}</td>
       <td class="c-ev">${evText}</td></tr>`;
   }).join('');
 
@@ -607,7 +645,8 @@ function renderAdmin(){
     return `<button type="button" class="evItem" data-ev="${esc(e.id)}"><span class="evMain"><b>${esc(e.name)}</b>
       <span class="evMeta"><span class="st">${e.ended ? 'Ended' : 'Ends'} ${esc(fmtDay(e.end_date))} · ${n} member${n === 1 ? '' : 's'}</span>${chip}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
   };
-  const act = events.filter(e => !e.ended), done = events.filter(e => e.ended);
+  const latestFirst = (a, b) => b.end_date.localeCompare(a.end_date) || a.name.localeCompare(b.name);
+  const act = events.filter(e => !e.ended).sort(latestFirst), done = events.filter(e => e.ended).sort(latestFirst);
   $('evList').innerHTML = (act.length ? act.map(item).join('') : '<p class="empty">No active events. Tap + Add Event to create one.</p>')
     + (done.length ? '<p class="subhead">Ended</p>' + done.map(item).join('') : '');
 }
@@ -649,10 +688,12 @@ function flash(text, kind){ note($('adMsg'), text, kind); }
 
 /* ---------- admin actions ---------- */
 $('btnAdd').addEventListener('click', () => ask({
-  title: 'Add User', text: "New users start at the User level and choose their own password the first time they sign in. They aren't in any events until you add them to one.",
+  title: 'Add User',
+  text: (isOwnerMe() ? '' : 'New users start at the User level. ') + "They choose their own password the first time they sign in, and aren't in any events until you add them to one.",
   fields: [{ id: 'first_name', label: 'First name', auto: 'off' }, { id: 'last_name', label: 'Last name', auto: 'off' },
            { id: 'username', label: 'Username (3–30 letters, numbers, . _ -)', auto: 'off', plain: true },
-           { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' }],
+           { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' },
+           ...(isOwnerMe() ? [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: 'User' }] : [])],
   ok: 'Add User',
   onOk: async v => {
     if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
@@ -660,11 +701,16 @@ $('btnAdd').addEventListener('click', () => ask({
     if (!USERNAME_RE.test(v.username)) throw new Error('Usernames need 3–30 characters: letters, numbers, dots, dashes or underscores.');
     if (v.password.length < MIN) throw new Error(`Passwords need at least ${MIN} characters.`);
     await callFn('admin-users', { action: 'add', ...v });
-    flash(`${v.first_name.trim()} ${v.last_name.trim()} was added. Give them their username and temporary password.`, 'ok');
+    flash(`${v.first_name.trim()} ${v.last_name.trim()} was added${v.role && v.role !== 'User' ? ` as ${aLevel(v.role)}` : ''}. Give them their username and temporary password.`, 'ok');
     loadAdmin();
   }
 }));
 
+const openEvs = new Set();
+$('rows').addEventListener('toggle', e => {
+  const d = e.target.closest && e.target.closest('details.evs'); if (!d) return;
+  if (d.open) openEvs.add(d.dataset.mid); else openEvs.delete(d.dataset.mid);
+}, true);
 $('rows').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const m = members.find(x => x.id === b.dataset.id); if (!m) return;
@@ -730,13 +776,14 @@ function openSetLevel(m){
   const name = fullName(m);
   ask({
     title: `Set level for ${name}`,
-    fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin'], value: m.role }],
+    text: 'Users see their own drawn names. Admins also manage Users and events. Owners can also change levels and manage Admin and Owner accounts.',
+    fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: m.role }],
     ok: 'Save',
     onOk: async v => {
       if (v.role === m.role) return;
       await callFn('admin-users', { action: 'set_role', id: m.id, role: v.role });
-      flash(`${name} is now ${v.role === 'Admin' ? 'an Admin' : 'a User'}.`, 'ok');
-      if (m.id === me.id && v.role !== 'Admin') return enter();
+      flash(`${name} is now ${aLevel(v.role)}.`, 'ok');
+      if (m.id === me.id) return enter(); // your own level changed: screens and buttons change with it
       loadAdmin();
     }
   });
@@ -824,10 +871,19 @@ $('btnAddMembers').addEventListener('click', () => {
   ask({
     title: 'Add Members', ok: 'Add',
     text: ev.shuffled_at ? "Names have already been shuffled for this event. People you add won't get a name until you shuffle again. Enter your password to confirm." : `Choose who to add to ${ev.name}.`,
-    extra: `<div class="checks">${others.map(m => `<label><input type="checkbox" value="${esc(m.id)}"><span><b>${esc(fullName(m))}</b> <span class="em">@${esc(m.username)}</span></span></label>`).join('')}</div>`
+    extra: `<div class="checks">${others.length > 1 ? `<label class="all"><input type="checkbox" id="pickAll"><span><b>Select all</b> <span class="em">(${others.length})</span></span></label>` : ''}${others.map(m => `<label><input type="checkbox" class="pick" value="${esc(m.id)}"><span><b>${esc(fullName(m))}</b> <span class="em">@${esc(m.username)}</span></span></label>`).join('')}</div>`
       + (ev.shuffled_at ? pwField : ''),
+    onOpen: () => {
+      const all = $('pickAll'), picks = [...$('dlgBody').querySelectorAll('.checks .pick')];
+      if (!all) return;
+      all.addEventListener('change', () => picks.forEach(c => { c.checked = all.checked; }));
+      picks.forEach(c => c.addEventListener('change', () => {
+        const n = picks.filter(x => x.checked).length;
+        all.checked = n === picks.length; all.indeterminate = n > 0 && n < picks.length;
+      }));
+    },
     onOk: async () => {
-      const ids = [...$('dlgBody').querySelectorAll('.checks input:checked')].map(c => c.value);
+      const ids = [...$('dlgBody').querySelectorAll('.checks .pick:checked')].map(c => c.value);
       if (!ids.length) throw new Error('Choose at least one person.');
       await callFn('events', { action: 'add_members', id: ev.id, user_ids: ids, ...(ev.shuffled_at ? { password: xpw() } : {}) });
       await refreshEvent();

@@ -2,11 +2,12 @@
 # Deploys the database and server to one environment:   scripts/deploy-backend.sh test|live
 # 1. Applies each migration in supabase/migrations that this project hasn't had yet (recorded in ops.applied_migrations).
 # 2. Deploys every Edge Function in supabase/functions.
-# Needs a Supabase access token in SUPABASE_ACCESS_TOKEN (in Claude's cloud sessions the network proxy supplies it).
+# Needs a Supabase access token in SUPABASE_ACCESS_TOKEN. (In Claude's cloud sessions the network proxy supplies
+# the real token; set SUPABASE_ACCESS_TOKEN to any value in the sbp_ + 40 characters format.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  test) REF="TEST_PROJECT_REF" ;;
+  test) REF="agnlvtestpelftascusk" ;;
   live) REF="qgzbdfcpssmgvlwcnibn" ;;
   *) echo "Usage: $0 test|live" >&2; exit 2 ;;
 esac
@@ -33,6 +34,6 @@ done
 for dir in supabase/functions/*/; do
   fn=$(basename "$dir"); [ "$fn" = "_shared" ] && continue
   echo "Deploying function $fn"
-  npx -y supabase@latest functions deploy "$fn" --project-ref "$REF" --use-api --yes >/dev/null
+  npx -y supabase@latest functions deploy "$fn" --remote="$REF" --use-api --yes >/dev/null
 done
 echo "Done."
