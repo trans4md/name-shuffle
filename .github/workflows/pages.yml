@@ -35,8 +35,8 @@ jobs:
           rm -rf site/test && mkdir site/test
           cp -r test/docs/. site/test/
           # The test copy installs as its own home-screen app.
-          sed -i 's/"name": "Name Shuffle"/"name": "Name Shuffle Test"/; s/"short_name": "Name Shuffle"/"short_name": "NS Test"/' site/test/manifest.webmanifest
-          sed -i 's/content="Name Shuffle"/content="NS Test"/g' site/test/index.html
+          sed -i 's/"name": "Name Shuffle"/"name": "Name Shuffle (Test)"/; s/"short_name": "Name Shuffle"/"short_name": "Name Shuffle (Test)"/' site/test/manifest.webmanifest
+          sed -i 's/content="Name Shuffle"/content="Name Shuffle (Test)"/g; s|<title>Name Shuffle</title>|<title>Name Shuffle (Test)</title>|' site/test/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
