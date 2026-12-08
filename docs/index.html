@@ -314,7 +314,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.07.6';
+const APP_VERSION = '2026.12.07.7';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -339,7 +339,7 @@ const cfg = window.NAME_SHUFFLE_CONFIG || {};
 if (cfg.env === 'test') { $('envTag').classList.remove('hidden'); document.title = 'Name Shuffle (Test)'; }
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
-let adminFromHome = false;
+let adminFromHome = false, accountFromHome = false;
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
@@ -352,7 +352,7 @@ const tagClass = r => r === 'Owner' ? ' owner' : r === 'Admin' ? ' admin' : '';
 const aLevel = r => r === 'User' ? 'a User' : `an ${r}`;
 function show(v){
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
-  const onAdmin = v === 'vAdminScr' || v === 'vEvent';
+  const onAdmin = v === 'vAdminScr' || v === 'vEvent' || v === 'vUser'; // screens with the Home icon
   $('hdBtns').classList.toggle('hidden', v !== 'vHome' && !onAdmin);
   $('adminBtn').classList.toggle('hidden', v !== 'vHome' || !isAdmin()); // home screen: Admin and account icons
   $('userBtn').classList.toggle('hidden', v !== 'vHome');
@@ -377,7 +377,7 @@ function route(){
   if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
   else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
   else if (evId) { if (curEvent !== evId) { hashes = new Map(); note($('evMsg'), ''); } curEvent = evId; renderEvent(); show('vEvent'); }
-  else { if (h) clearHash(); adminFromHome = false; show('vHome'); }
+  else { if (h) clearHash(); adminFromHome = accountFromHome = false; show('vHome'); }
   refreshScreen(); // every screen reloads when shown: other Admins may have changed things
 }
 /* Reloads what the current screen shows, plus the signed-in person's own details. */
@@ -478,7 +478,7 @@ $('fLogin').addEventListener('submit', async e => {
   enter();
 });
 $('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
-$('userBtn').addEventListener('click', () => { location.hash = 'account'; });
+$('userBtn').addEventListener('click', () => { accountFromHome = true; location.hash = 'account'; });
 const goHome = () => { if (history.length > 1 && location.hash) history.back(); else { clearHash(); route(); } };
 $('btnBack').addEventListener('click', goHome);
 $('btnBackAdmin').addEventListener('click', goHome);
@@ -487,7 +487,8 @@ $('adminBtn').addEventListener('click', () => { adminFromHome = true; location.h
    Back gesture doesn't return to the Admin screen afterwards. */
 document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', () => {
   const onEvent = location.hash.startsWith('#event=');
-  const steps = onEvent ? (fromList && adminFromHome ? 2 : 0) : (adminFromHome ? 1 : 0);
+  const steps = location.hash === '#account' ? (accountFromHome ? 1 : 0)
+    : onEvent ? (fromList && adminFromHome ? 2 : 0) : (adminFromHome ? 1 : 0);
   if (steps) history.go(-steps); else { clearHash(); route(); }
 }));
 $('tabMembers').addEventListener('click', () => location.replace('#admin'));
