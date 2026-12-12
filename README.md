@@ -27,24 +27,12 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - New users, and users whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`.
-
-## Environments
-| | Live | Test |
-|---|---|---|
-| App | https://trans4md.github.io/name-shuffle/ | https://trans4md.github.io/name-shuffle/test/ (gold TEST label) |
-| Branch | `main` | `test` |
-| Supabase project | `name-shuffle` | `name-shuffle-test` |
-
-`.github/workflows/pages.yml` publishes both: `main` at the site root and `test` under `/test/`.
-`docs/config.js` picks the Supabase project from the address, so both branches share the same files.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`.
 
 ## Publishing an update
-1. Work on the `test` branch. Run `scripts/set-version.sh`, then commit and push `test`.
-2. Run `scripts/deploy-backend.sh test`: it applies any new migrations to the test project
+1. Run `scripts/set-version.sh`, then commit and push `main`. `.github/workflows/pages.yml` publishes the `docs` folder.
+2. If the database or server changed, run `scripts/deploy-backend.sh live`: it applies any new migrations
    (tracked in `ops.applied_migrations`) and deploys the Edge Functions.
-3. Try the change in the test app.
-4. When it's approved, promote it: `scripts/deploy-backend.sh live`, then fast-forward `main` to `test` and push.
 
 Open apps check `docs/version.json` when they start or come back to the foreground, and reload themselves
 past any cached copy when the version differs.

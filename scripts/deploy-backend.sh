@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploys the database and server to one environment:   scripts/deploy-backend.sh test|live
+# Deploys the database and server:   scripts/deploy-backend.sh live
 # 1. Applies each migration in supabase/migrations that this project hasn't had yet (recorded in ops.applied_migrations).
 # 2. Deploys every Edge Function in supabase/functions.
 # Needs a Supabase access token in SUPABASE_ACCESS_TOKEN. (In Claude's cloud sessions the network proxy supplies
@@ -7,9 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  test) REF="agnlvtestpelftascusk" ;;
   live) REF="qgzbdfcpssmgvlwcnibn" ;;
-  *) echo "Usage: $0 test|live" >&2; exit 2 ;;
+  *) echo "Usage: $0 live" >&2; exit 2 ;;
 esac
 : "${SUPABASE_ACCESS_TOKEN:?Set SUPABASE_ACCESS_TOKEN to a Supabase access token}"
 export SUPABASE_ACCESS_TOKEN
