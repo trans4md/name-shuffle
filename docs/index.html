@@ -313,7 +313,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.16.2';
+const APP_VERSION = '2026.12.16.3';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -664,7 +664,10 @@ function renderEvent(){
     : ev.shuffled_at ? `Shuffled ${fmtDate(ev.shuffled_at)} for ${ev.draw_count} members.` : 'Names have not been shuffled yet.';
   note($('evWarn'), needsAttention(ev) ? "Members have changed since the last shuffle. Everyone still in the draw keeps their name; shuffle again so the draw matches the members." : '', 'warn');
   $('btnShuffle').classList.toggle('hidden', ev.ended);
-  $('btnReveal').classList.toggle('hidden', ev.ended || !ev.shuffled_at);
+  // Admins and Owners who are in an active event can't reveal its names.
+  const inEvent = !ev.ended && ev.member_ids.includes(me.id);
+  if (inEvent && revealed && revealed.id === ev.id) revealed = null;
+  $('btnReveal').classList.toggle('hidden', ev.ended || !ev.shuffled_at || inEvent);
   $('evBtns').classList.toggle('hidden', ev.ended);
   $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
   $('btnAddMembers').classList.toggle('hidden', ev.ended);
