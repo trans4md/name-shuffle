@@ -1,0 +1,54 @@
+# Weekly encrypted backup of the live database, kept as a downloadable file on the run for 90 days.
+# Needs two repository secrets (see README): SUPABASE_DB_URL and BACKUP_PASSPHRASE.
+# The repository is public, so the backup is encrypted before it leaves the runner.
+name: Weekly backup
+on:
+  schedule:
+    - cron: "43 9 * * 0"   # Sundays, 3:43 AM Central (4:43 AM during daylight saving)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the secrets are set
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::Add the SUPABASE_DB_URL repository secret (see README)."; exit 1; }
+          [ ${#PASS} -ge 16 ] || { echo "::error::Add a BACKUP_PASSPHRASE repository secret of at least 16 characters (see README)."; exit 1; }
+      - name: Install pg_dump 17 (matches the database)
+        run: |
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+      - name: Back up and encrypt
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          FILE="name-shuffle-backup-$(TZ=America/Chicago date +%F).tar.gz.gpg"
+          PGD=/usr/lib/postgresql/17/bin/pg_dump
+          mkdir work out
+          # app.sql: the app's tables, rules, functions and data. logins.sql: usernames and password hashes.
+          "$PGD" "$DB_URL" --no-owner --schema=public --schema=ops -f work/app.sql
+          "$PGD" "$DB_URL" --no-owner --data-only --table=auth.users --table=auth.identities -f work/logins.sql
+          grep -q '^COPY public.assignments' work/app.sql
+          grep -q '^COPY auth.users' work/logins.sql
+          tar czf - -C work app.sql logins.sql |
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 -o "out/$FILE" 3<<<"$PASS"
+          rm -rf work
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          echo "Backed up and encrypted: $FILE ($(stat -c %s "out/$FILE") bytes)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: out/${{ env.FILE }}
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error

@@ -29,6 +29,26 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 ## Migrations
 Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`.
 
+## Keep-awake and backups
+- `.github/workflows/keep-awake.yml` runs Mondays and Thursdays. It makes one small database request so the free
+  Supabase project doesn't pause, and keeps GitHub from switching the scheduled jobs off after 60 quiet days.
+  If the database can't be reached, the run fails and GitHub emails you.
+- `.github/workflows/backup.yml` runs Sundays. It backs up the app's data and logins, encrypts the file with your
+  passphrase, and keeps it on the run (Actions → Weekly backup → a run → Artifacts) for 90 days.
+  Anyone signed in to GitHub can download files from a public repository's runs, which is why the backup is encrypted.
+
+Setup (once), in GitHub: Settings → Secrets and variables → Actions → New repository secret:
+1. `SUPABASE_DB_URL`: in Supabase, open the project, choose **Connect**, and copy the **Session pooler** connection
+   string. Put the database password where it says `[YOUR-PASSWORD]`. If you don't know it, reset it under
+   Project Settings → Database; the app doesn't use it, so resetting it changes nothing for users.
+2. `BACKUP_PASSPHRASE`: a long passphrase (16+ characters) that you also keep in your password manager.
+   Without it a backup can't be opened.
+
+Then test it: Actions → Weekly backup → Run workflow.
+
+To open a backup: download and unzip the artifact, then `gpg -d name-shuffle-backup-DATE.tar.gz.gpg | tar xz`
+gives `app.sql` and `logins.sql`. To restore into a Supabase project, load `logins.sql` first, then `app.sql`.
+
 ## Publishing an update
 1. Run `scripts/set-version.sh`, then commit and push `main`. `.github/workflows/pages.yml` publishes the `docs` folder.
 2. If the database or server changed, run `scripts/deploy-backend.sh live`: it applies any new migrations
