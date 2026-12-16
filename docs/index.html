@@ -278,6 +278,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
     <p id="evWarn" class="msg warn" role="status"></p>
     <div id="evBtns" class="bar" style="margin:12px 0">
       <button id="btnShuffle" class="primary" type="button">Shuffle Names</button>
+      <button id="btnReveal" class="gold" type="button">Reveal Names</button>
     </div>
     <p id="evMsg" class="msg" role="status"></p>
     <div class="bar" style="margin:20px 0 4px">
@@ -312,7 +313,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.16.1';
+const APP_VERSION = '2026.12.16.2';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -337,7 +338,7 @@ const cfg = window.NAME_SHUFFLE_CONFIG || {};
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
 let adminFromHome = false, accountFromHome = false;
-let me = null, members = [], events = [], hashes = new Map(), curEvent = null, fromList = false, adminReady = null;
+let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
 const isAdmin = () => !!me && (me.role === 'Admin' || me.role === 'Owner'); // Admin screens: Admins and Owners
@@ -369,6 +370,7 @@ function route(){
   if (!me || me.must_change_password) return;
   const h = location.hash;
   const evId = isAdmin() && h.startsWith('#event=') ? decodeURIComponent(h.slice(7)) : null;
+  if (revealed && revealed.id !== evId) revealed = null; // leaving an event hides its revealed names
   if (!evId) fromList = false;
   if (h === '#account') { renderUser(); note($('uMsg'), ''); show('vUser'); }
   else if (isAdmin() && (h === '#admin' || h === '#events')) { setTab(h === '#events' ? 'events' : 'members'); show('vAdminScr'); }
@@ -392,7 +394,7 @@ async function refreshMe(){
   if (error) return true; // e.g. offline: keep what's shown
   if (!me) return false;
   if (!p) {
-    await sb.auth.signOut(); me = null; clearHash(); show('vLogin');
+    await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin');
     note($('liMsg'), 'Your account was removed. Contact your Admin.'); return false;
   }
   const wasAdmin = isAdmin();
@@ -400,7 +402,7 @@ async function refreshMe(){
   if (me.must_change_password) { enter(); return false; } // an Admin set a new password for you
   if (wasAdmin !== isAdmin()) {
     $('adminBtn').classList.toggle('hidden', !isAdmin());
-    if (!isAdmin()) { $('adminDot').classList.add('hidden'); events = []; members = []; }
+    if (!isAdmin()) { $('adminDot').classList.add('hidden'); revealed = null; events = []; members = []; }
     route(); return false;
   }
   return true;
@@ -473,7 +475,7 @@ $('fLogin').addEventListener('submit', async e => {
   $('liPw').value = '';
   enter();
 });
-$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; clearHash(); show('vLogin'); });
+$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
 $('userBtn').addEventListener('click', () => { accountFromHome = true; location.hash = 'account'; });
 const goHome = () => { if (history.length > 1 && location.hash) history.back(); else { clearHash(); route(); } };
 $('btnBack').addEventListener('click', goHome);
@@ -594,7 +596,7 @@ const evById = id => events.find(e => e.id === id);
 const memberById = id => members.find(m => m.id === id);
 const needsAttention = e => !e.ended && e.needs_reshuffle;
 
-/* Loads the open event's codes. */
+/* Loads the open event's codes, and its names once it has ended (no password needed then). */
 async function loadEventDetail(){
   await adminReady;
   const id = curEvent, ev = evById(id);
@@ -602,6 +604,10 @@ async function loadEventDetail(){
   const { data: hs } = await sb.rpc('admin_assignment_hashes', { p_event: id });
   if (curEvent !== id) return;
   hashes = new Map((hs || []).map(h => [h.giver, h]));
+  if (ev.ended && ev.shuffled_at && !(revealed && revealed.id === id)) {
+    try { const r = await callFn('reveal-names', { event_id: id }); if (curEvent === id) revealed = { id, names: new Map(r.names.map(n => [n.giver, n.receiver_name])) }; }
+    catch (e) { note($('evMsg'), e.message); }
+  }
   renderEvent();
 }
 async function refreshEvent(){ await (adminReady = loadAdmin()); await loadEventDetail(); }
@@ -653,12 +659,14 @@ function renderEvent(){
   $('btnEditEvent').innerHTML = PENCIL;
   $('evSub').textContent = ev.ended ? `Ended ${fmtDay(ev.end_date)}` : `Ends ${fmtDay(ev.end_date)} at 11:59 PM Central`;
   $('evInfo').textContent = ev.ended
-    ? (ev.shuffled_at ? `Names were shuffled ${fmtDate(ev.shuffled_at)}. This event has ended, so its members can't change; they can see who drew whom on their Home screen. Choose a later end date to reopen it.`
+    ? (ev.shuffled_at ? `Names were shuffled ${fmtDate(ev.shuffled_at)}. This event has ended, so names are shown and its members can't change. Choose a later end date to reopen it.`
                       : "This event ended without a shuffle. Choose a later end date to reopen it.")
     : ev.shuffled_at ? `Shuffled ${fmtDate(ev.shuffled_at)} for ${ev.draw_count} members.` : 'Names have not been shuffled yet.';
   note($('evWarn'), needsAttention(ev) ? "Members have changed since the last shuffle. Everyone still in the draw keeps their name; shuffle again so the draw matches the members." : '', 'warn');
   $('btnShuffle').classList.toggle('hidden', ev.ended);
+  $('btnReveal').classList.toggle('hidden', ev.ended || !ev.shuffled_at);
   $('evBtns').classList.toggle('hidden', ev.ended);
+  $('btnReveal').textContent = revealed ? 'Hide Names' : 'Reveal Names';
   $('btnAddMembers').classList.toggle('hidden', ev.ended);
   const list = ev.member_ids.map(memberById).filter(Boolean).sort(byName);
   $('evCount').textContent = `Members (${list.length})`;
@@ -666,6 +674,7 @@ function renderEvent(){
     const h = hashes.get(m.id);
     const drew = !ev.shuffled_at ? ''
       : !h ? `<span class="st">${ev.ended ? 'Not in the draw' : 'Gets a name at the next shuffle'}</span>`
+      : revealed ? `<span class="slip open">${esc(revealed.names.get(m.id) || '?')}</span>`
       : `<span class="slip" title="${esc(h.receiver_hash)}">${esc(h.receiver_hash.slice(0, 12).replace(/(.{4})(?=.)/g, '$1 '))}</span>`;
     return `<li><div class="who"><b>${esc(fullName(m))}</b>${m.id === me.id ? ' <span class="st">(you)</span>' : ''}<div class="em st">@${esc(m.username)}</div></div>
       ${drew ? `<div class="drew">${drew}</div>` : ''}
@@ -830,6 +839,7 @@ $('btnEditEvent').addEventListener('click', () => {
   const ev = evById(curEvent); if (!ev) return;
   eventForm('Edit Event', 'Save', ev, async v => {
     await callFn('events', { action: 'edit', id: ev.id, ...v });
+    revealed = null;
     await refreshEvent();
     const now = evById(ev.id);
     note($('evMsg'), now && ev.ended && !now.ended ? 'Saved. The event is open again.' : now && !ev.ended && now.ended ? 'Saved. The event has ended.' : 'Saved.', 'ok');
@@ -910,9 +920,26 @@ $('btnShuffle').addEventListener('click', () => {
     onOk: async v => {
       if (!v.password) throw new Error('Enter your password to shuffle.');
       const r = await callFn('shuffle', { event_id: ev.id, password: v.password });
+      revealed = null;
       await refreshEvent();
       note($('evMsg'), `Shuffled and verified for ${r.shuffled} members: nobody drew themselves and every name was drawn exactly once. Members can now sign in to see their name.`, 'ok');
       loadMine();
+    }
+  });
+});
+
+$('btnReveal').addEventListener('click', () => {
+  if (revealed) { revealed = null; renderEvent(); return; }
+  const id = curEvent;
+  ask({
+    title: 'Reveal Names', text: 'Enter your password to show the drawn names.',
+    fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
+    ok: 'Reveal Names',
+    onOk: async v => {
+      if (!v.password) throw new Error('Enter your password.');
+      const r = await callFn('reveal-names', { event_id: id, password: v.password });
+      revealed = { id, names: new Map(r.names.map(n => [n.giver, n.receiver_name])) };
+      renderEvent();
     }
   });
 });

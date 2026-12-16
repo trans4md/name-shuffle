@@ -13,6 +13,7 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 | `functions/admin-users` | Add User, Remove User, Change User Password, Set Privilege-Level, Edit name/username (Admins only) |
 | `functions/events` | Add, edit and remove events; add and remove event members (Admins only) |
 | `functions/shuffle` | Shuffle Names for one event: draw, verify, save (Admins only) |
+| `functions/reveal-names` | Returns an event's real drawn names to an Admin who re-enters their password (no password once the event has ended) |
 | `functions/_shared/draw.ts` | The draw: Fisher–Yates shuffle with a crypto RNG, reshuffled until nobody drew themselves, then independently verified |
 
 ## Security notes
