@@ -22,7 +22,7 @@ function mayManage(me: Profile, t: Profile) {
 
 async function target(id: unknown): Promise<Profile> {
   const { data } = await service.from("profiles").select("*").eq("id", str(id, "User")).single();
-  if (!data) throw new HttpError(404, "That user no longer exists.");
+  if (!data) throw new HttpError(404, "That account no longer exists.");
   return data;
 }
 
@@ -47,13 +47,13 @@ serve(async (req, body) => {
       const { data, error } = await service.auth.admin.createUser({
         email: authEmail(username), password, email_confirm: true,
       });
-      if (error || !data.user) throw new HttpError(400, error?.message ?? "Could not create the user.");
+      if (error || !data.user) throw new HttpError(400, error?.message ?? "Could not create the account.");
       const { error: pErr } = await service.from("profiles").insert({
         id: data.user.id, first_name, last_name, username, role: level, must_change_password: true,
       });
       if (pErr) {
         await service.auth.admin.deleteUser(data.user.id);
-        throw new HttpError(400, "Could not save the user's details.");
+        throw new HttpError(400, "Could not save the account's details.");
       }
       return json({ ok: true, id: data.user.id });
     }
@@ -68,7 +68,7 @@ serve(async (req, body) => {
       const evIds = (m ?? []).map((r) => r.event_id);
       if (evIds.length) {
         const { count } = await service.from("shuffles").select("id", { count: "exact", head: true }).in("event_id", evIds);
-        if (count) await requirePassword(me, body.password, "This user is in a shuffled event. Enter your password to remove them.");
+        if (count) await requirePassword(me, body.password, "This person is in a shuffled event. Enter your password to remove their account.");
       }
       const { error } = await service.auth.admin.deleteUser(t.id); // profile row cascades
       if (error) throw new HttpError(400, error.message);

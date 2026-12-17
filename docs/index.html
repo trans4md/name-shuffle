@@ -229,7 +229,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
       <div><dt>Last name</dt><dd id="uLast"></dd></div>
       <div><dt>Username</dt><dd id="uUser"></dd></div>
       <div><dt>Privilege level</dt><dd id="uRole"></dd></div>
-      <div><dt>Member since</dt><dd id="uSince"></dd></div>
+      <div><dt>Account created</dt><dd id="uSince"></dd></div>
     </dl>
     <div class="stackBtns">
       <button id="btnMyPw" class="primary" type="button">Change Password</button>
@@ -244,14 +244,14 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
   <section id="vAdminScr" class="card hidden">
     <button id="btnBackAdmin" class="back" type="button">&larr; Back</button>
     <div class="tabs" role="tablist" aria-label="Admin">
-      <button id="tabMembers" type="button" role="tab" aria-controls="pMembers">Members</button>
+      <button id="tabMembers" type="button" role="tab" aria-controls="pMembers">Accounts</button>
       <button id="tabEvents" type="button" role="tab" aria-controls="pEvents">Events<span id="evDot" class="tdot hidden" aria-label="(needs attention)"></span></button>
     </div>
     <p id="adMsg" class="msg" role="status"></p>
     <div id="pMembers" role="tabpanel">
       <div class="bar" style="margin:14px 0 6px">
-        <h2 class="grow">Members</h2>
-        <button id="btnAdd" type="button">+ Add User</button>
+        <h2 class="grow">Accounts</h2>
+        <button id="btnAdd" type="button">+ Add Account</button>
       </div>
       <div style="overflow-x:auto">
         <table class="stack">
@@ -313,7 +313,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.16.3';
+const APP_VERSION = '2026.12.16.4';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -521,7 +521,7 @@ async function enter(){
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return show('vLogin');
   const { data: p, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
-  if (error || !p) { await sb.auth.signOut(); show('vLogin'); return note($('liMsg'), 'Your account is not set up as a member. Contact your Admin.'); }
+  if (error || !p) { await sb.auth.signOut(); show('vLogin'); return note($('liMsg'), "Your account isn't set up yet. Contact your Admin."); }
   me = p;
   if (me.must_change_password) {
     $('spSub').textContent = 'Welcome! Before you continue, choose a new password that only you know.';
@@ -689,13 +689,13 @@ function flash(text, kind){ note($('adMsg'), text, kind); }
 
 /* ---------- admin actions ---------- */
 $('btnAdd').addEventListener('click', () => ask({
-  title: 'Add User',
-  text: (isOwnerMe() ? '' : 'New users start at the User level. ') + "They choose their own password the first time they sign in, and aren't in any events until you add them to one.",
+  title: 'Add Account',
+  text: (isOwnerMe() ? '' : 'New accounts start at the User level. ') + "They choose their own password the first time they sign in, and aren't in any events until you add them to one.",
   fields: [{ id: 'first_name', label: 'First name', auto: 'off' }, { id: 'last_name', label: 'Last name', auto: 'off' },
            { id: 'username', label: 'Username (3–30 letters, numbers, . _ -)', auto: 'off', plain: true },
            { id: 'password', label: 'Temporary password (at least 8 characters)', type: 'text', auto: 'off' },
            ...(isOwnerMe() ? [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: 'User' }] : [])],
-  ok: 'Add User',
+  ok: 'Add Account',
   onOk: async v => {
     if (!v.first_name.trim() || !v.last_name.trim()) throw new Error('Enter a first and last name.');
     v.username = v.username.trim().toLowerCase();
@@ -734,7 +734,7 @@ function openEdit(m){
         <button type="button" id="pwEdit" class="iconBtn" aria-label="Change password" title="Change password">${PENCIL}</button>
       </div>
       <p id="pwHint" class="hint">Passwords can't be viewed. Tap the pencil to set a new one.</p>
-      ${self ? '' : '<button type="button" id="dlgRemove" class="dlgRemove">Remove User</button>'}`,
+      ${self ? '' : '<button type="button" id="dlgRemove" class="dlgRemove">Remove Account</button>'}`,
     onOpen: () => {
       const pw = $('df_pw');
       const paintEye = () => { pw.type = visible ? 'text' : 'password'; $('pwEye').innerHTML = visible ? EYE_OPEN : EYE_CLOSED; $('pwEye').setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); };
@@ -777,7 +777,7 @@ function openSetLevel(m){
   const name = fullName(m);
   ask({
     title: `Set level for ${name}`,
-    text: 'Users see their own drawn names. Admins also manage Users and events. Owners can also change levels and manage Admin and Owner accounts.',
+    text: 'Users see their own drawn names. Admins also manage User accounts and events. Owners can also change levels and manage Admin and Owner accounts.',
     fields: [{ id: 'role', label: 'Privilege level', type: 'select', options: ['User', 'Admin', 'Owner'], value: m.role }],
     ok: 'Save',
     onOk: async v => {
@@ -802,7 +802,7 @@ function confirmRemove(m){
     text: 'Their account will be deleted and they will no longer be able to sign in. This cannot be undone.'
       + (shuffled.length ? ` ${name} is in ${listNames(shuffled.map(e => e.name))}, which ${shuffled.length > 1 ? 'have' : 'has'} already been shuffled. Enter your password to confirm.` : ''),
     extra: shuffled.length ? pwField : '',
-    ok: 'Remove User', danger: true,
+    ok: 'Remove Account', danger: true,
     onOk: async () => {
       await callFn('admin-users', { action: 'remove', id: m.id, ...(shuffled.length ? { password: xpw() } : {}) });
       flash(`${name} was removed.`, 'ok');
