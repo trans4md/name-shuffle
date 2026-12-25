@@ -313,7 +313,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.16.4';
+const APP_VERSION = '2026.12.24.1';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -338,6 +338,7 @@ const cfg = window.NAME_SHUFFLE_CONFIG || {};
 const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
 let adminFromHome = false, accountFromHome = false;
+let closedPast = new Set(); // lone past events the person collapsed since the app was opened
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
@@ -394,7 +395,7 @@ async function refreshMe(){
   if (error) return true; // e.g. offline: keep what's shown
   if (!me) return false;
   if (!p) {
-    await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin');
+    await sb.auth.signOut(); me = null; revealed = null; closedPast.clear(); clearHash(); show('vLogin');
     note($('liMsg'), 'Your account was removed. Contact your Admin.'); return false;
   }
   const wasAdmin = isAdmin();
@@ -475,7 +476,7 @@ $('fLogin').addEventListener('submit', async e => {
   $('liPw').value = '';
   enter();
 });
-$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; clearHash(); show('vLogin'); });
+$('btnOut').addEventListener('click', async () => { await sb.auth.signOut(); me = null; revealed = null; closedPast.clear(); clearHash(); show('vLogin'); });
 $('userBtn').addEventListener('click', () => { accountFromHome = true; location.hash = 'account'; });
 const goHome = () => { if (history.length > 1 && location.hash) history.back(); else { clearHash(); route(); } };
 $('btnBack').addEventListener('click', goHome);
@@ -563,19 +564,28 @@ async function loadMine(){
 
   $('pastBox').classList.toggle('hidden', !past.length);
   $('pastSum').textContent = `Past events (${past.length})`;
-  $('pastList').innerHTML = past.map((r, i) => `<details class="pastEv" data-i="${i}">
+  // A lone past event opens with the section, unless the person collapsed it since the app was opened.
+  const soloOpen = past.length === 1 && !closedPast.has(past[0].event_id);
+  $('pastList').innerHTML = past.map((r, i) => `<details class="pastEv" data-i="${i}"${soloOpen ? ' open' : ''}>
       <summary><span><b>${esc(r.name)}</b><span class="st">Ended ${esc(fmtDay(r.end_date))}</span></span></summary>
       <p class="sub" style="margin:8px 0 0">${!r.shuffled_at ? 'Names were never shuffled for this event.' : r.in_draw ? `You drew <b>${esc(r.receiver_name)}</b>.` : "You weren't in this event's draw."}</p>
       ${r.shuffled_at ? '<p class="st" style="margin:10px 0 0">Who drew whom</p><ul class="matches"><li><span class="st">Loading…</span></li></ul>' : ''}
     </details>`).join('');
-  $('pastList').querySelectorAll('.pastEv').forEach(d => d.addEventListener('toggle', async () => {
+  const loadMatches = async d => {
     const list = d.querySelector('.matches');
     if (!d.open || !list || d.dataset.loaded) return;
-    const { data: ms, error: e } = await sb.rpc('event_matches', { p_event: past[d.dataset.i].event_id });
-    if (e) { list.innerHTML = '<li><span class="st">Could not load the list.</span></li>'; return; }
     d.dataset.loaded = '1';
+    const { data: ms, error: e } = await sb.rpc('event_matches', { p_event: past[d.dataset.i].event_id });
+    if (e) { delete d.dataset.loaded; list.innerHTML = '<li><span class="st">Could not load the list.</span></li>'; return; }
     list.innerHTML = (ms || []).map(m => `<li><span>${esc(m.giver_name)}</span><span>${esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
-  }));
+  };
+  $('pastList').querySelectorAll('.pastEv').forEach(d => {
+    d.addEventListener('toggle', () => {
+      if (past.length === 1) { const id = past[0].event_id; d.open ? closedPast.delete(id) : closedPast.add(id); }
+      loadMatches(d);
+    });
+    loadMatches(d);
+  });
 }
 
 let adminSeq = 0;
