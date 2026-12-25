@@ -156,7 +156,10 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 .pastEv summary span{display:flex;flex-direction:column}
 .matches{list-style:none;margin:10px 0 0;padding:0}
 .matches li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
-.matches li span:last-child{font-weight:700;color:var(--redInk);text-align:right}
+.matches li>span:last-child{font-weight:700;color:var(--redInk);text-align:right}
+.matches li.me{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:8px;margin:0 -8px;padding:7px 8px;border-bottom-color:transparent}
+.matches li.me>span:first-child{font-weight:700}
+.matches .you{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
 @media(max-width:700px){
  .grid2{grid-template-columns:1fr}
  table.stack thead{display:none}
@@ -313,7 +316,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.24.1';
+const APP_VERSION = '2026.12.24.2';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -568,7 +571,7 @@ async function loadMine(){
   const soloOpen = past.length === 1 && !closedPast.has(past[0].event_id);
   $('pastList').innerHTML = past.map((r, i) => `<details class="pastEv" data-i="${i}"${soloOpen ? ' open' : ''}>
       <summary><span><b>${esc(r.name)}</b><span class="st">Ended ${esc(fmtDay(r.end_date))}</span></span></summary>
-      <p class="sub" style="margin:8px 0 0">${!r.shuffled_at ? 'Names were never shuffled for this event.' : r.in_draw ? `You drew <b>${esc(r.receiver_name)}</b>.` : "You weren't in this event's draw."}</p>
+      ${!r.shuffled_at ? '<p class="sub" style="margin:8px 0 0">Names were never shuffled for this event.</p>' : !r.in_draw ? `<p class="sub" style="margin:8px 0 0">You weren't in this event's draw.</p>` : ''}
       ${r.shuffled_at ? '<p class="st" style="margin:10px 0 0">Who drew whom</p><ul class="matches"><li><span class="st">Loading…</span></li></ul>' : ''}
     </details>`).join('');
   const loadMatches = async d => {
@@ -577,7 +580,9 @@ async function loadMine(){
     d.dataset.loaded = '1';
     const { data: ms, error: e } = await sb.rpc('event_matches', { p_event: past[d.dataset.i].event_id });
     if (e) { delete d.dataset.loaded; list.innerHTML = '<li><span class="st">Could not load the list.</span></li>'; return; }
-    list.innerHTML = (ms || []).map(m => `<li><span>${esc(m.giver_name)}</span><span>${esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
+    list.innerHTML = (ms || []).map(m => m.is_me
+      ? `<li class="me"><span>${esc(m.giver_name)}<span class="you">(you)</span></span><span>${esc(m.receiver_name)}</span></li>`
+      : `<li><span>${esc(m.giver_name)}</span><span>${esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
   };
   $('pastList').querySelectorAll('.pastEv').forEach(d => {
     d.addEventListener('toggle', () => {

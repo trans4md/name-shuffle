@@ -27,7 +27,7 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - New accounts, and accounts whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`, `0008_matches_is_me.sql`.
 
 ## Keep-awake and backups
 - `.github/workflows/keep-awake.yml` runs Mondays and Thursdays. It makes one small database request so the free
