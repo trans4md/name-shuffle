@@ -157,9 +157,8 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 .matches{list-style:none;margin:10px 0 0;padding:0}
 .matches li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
 .matches li>span:last-child{font-weight:700;color:var(--redInk);text-align:right}
-.matches li.me{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:8px;margin:0 -8px;padding:7px 8px;border-bottom-color:transparent}
-.matches li.me>span:first-child{font-weight:700}
-.matches .you{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+/* The signed-in member's name, wherever it appears in Who drew whom */
+.matches .selfName{font-weight:700;background:color-mix(in srgb,var(--gold) 30%,transparent);border-radius:999px;padding:1px 8px;margin:0 -8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 @media(max-width:700px){
  .grid2{grid-template-columns:1fr}
  table.stack thead{display:none}
@@ -316,7 +315,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.24.2';
+const APP_VERSION = '2026.12.24.3';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -580,9 +579,8 @@ async function loadMine(){
     d.dataset.loaded = '1';
     const { data: ms, error: e } = await sb.rpc('event_matches', { p_event: past[d.dataset.i].event_id });
     if (e) { delete d.dataset.loaded; list.innerHTML = '<li><span class="st">Could not load the list.</span></li>'; return; }
-    list.innerHTML = (ms || []).map(m => m.is_me
-      ? `<li class="me"><span>${esc(m.giver_name)}<span class="you">(you)</span></span><span>${esc(m.receiver_name)}</span></li>`
-      : `<li><span>${esc(m.giver_name)}</span><span>${esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
+    list.innerHTML = (ms || []).map(m =>
+      `<li><span>${m.is_me ? `<span class="selfName">${esc(m.giver_name)}</span>` : esc(m.giver_name)}</span><span>${m.receiver_is_me ? `<span class="selfName">${esc(m.receiver_name)}</span>` : esc(m.receiver_name)}</span></li>`).join('') || '<li><span class="st">No names to show.</span></li>';
   };
   $('pastList').querySelectorAll('.pastEv').forEach(d => {
     d.addEventListener('toggle', () => {
