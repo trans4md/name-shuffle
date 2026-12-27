@@ -147,6 +147,10 @@ h3.sec{font-size:17px;margin:0}
 .checks .em{color:var(--mute);font-size:14px}
 .checks label.all{border-bottom:1.5px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
 .evWhen{color:var(--mute);font-size:14px;margin:0 0 2px}
+/* Gift theme and price limit: one line each, with an icon */
+.gifts{margin:6px 0 10px}.gline{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:var(--ink);line-height:1.4;margin:3px 0;overflow-wrap:anywhere}
+.gline svg{width:17px;height:17px;flex:none;color:var(--redInk);margin-top:1px}.gline .lbl{color:var(--mute)}
+.prefixed{position:relative}.prefixed>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}.prefixed input{padding-left:26px}
 details.past>summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
 details.past>summary::-webkit-details-marker,.pastEv summary::-webkit-details-marker{display:none}
 details.past>summary::after,.pastEv summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 6px 4px 12px;transition:transform .15s}
@@ -276,6 +280,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
     <button id="btnBackEvent" class="back" type="button">&larr; Events</button>
     <div class="evHead"><h2 id="evName"></h2><button id="btnEditEvent" type="button" class="penBtn" aria-label="Edit event" title="Edit event"></button></div>
     <p id="evSub" class="evWhen"></p>
+    <div id="evGift"></div>
     <p id="evInfo" class="sub"></p>
     <p id="evWarn" class="msg warn" role="status"></p>
     <div id="evBtns" class="bar" style="margin:12px 0">
@@ -315,7 +320,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.24.3';
+const APP_VERSION = '2026.12.26.1';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -447,7 +452,7 @@ function ask({ title, text = '', fields = [], extra = '', onOpen, ok = 'OK', dan
   $('dlgTitle').textContent = title;
   $('dlgBody').innerHTML = (text ? `<p>${esc(text)}</p>` : '') + fields.map(f => f.type === 'select'
     ? `<label for="df_${f.id}">${esc(f.label)}</label><select id="df_${f.id}">${f.options.map(o => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-    : `<label for="df_${f.id}">${esc(f.label)}</label><input id="df_${f.id}" type="${f.type || 'text'}" ${f.auto ? `autocomplete="${f.auto}"` : ''} ${f.plain ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} value="${esc(f.value || '')}">`).join('') + extra;
+    : `<label for="df_${f.id}">${esc(f.label)}${f.optional ? ' <span class="st">(optional)</span>' : ''}</label>${f.prefix ? `<div class="prefixed"><span aria-hidden="true">${esc(f.prefix)}</span>` : ''}<input id="df_${f.id}" type="${f.type || 'text'}" ${f.auto ? `autocomplete="${f.auto}"` : ''} ${f.plain ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} ${f.maxlength ? `maxlength="${f.maxlength}"` : ''} ${f.inputmode ? `inputmode="${f.inputmode}"` : ''} value="${esc(f.value || '')}">${f.prefix ? '</div>' : ''}${f.hint ? `<p class="hint">${esc(f.hint)}</p>` : ''}`).join('') + extra;
   $('dlgOk').textContent = ok;
   $('dlgOk').className = danger ? 'primary' : 'primary';
   $('dlgOk').style.background = danger ? 'var(--bad)' : '';
@@ -536,6 +541,10 @@ async function enter(){
 const HIDDEN = '••••• •••••••'; // a first and last name, hidden
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10c2.6 3.6 5.8 5.4 9.5 5.4s6.9-1.8 9.5-5.4"/><path d="M5.6 13.2 4 15.6M9.6 15 9 17.8M14.4 15l.6 2.8M18.4 13.2l1.6 2.4"/></svg>';
+const GIFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
+/* An event's gift theme and price limit, each on its own line; nothing when neither is set. */
+const giftLines = r => (r.gift_theme || r.price_limit) ? `<div class="gifts">${r.gift_theme ? `<p class="gline">${GIFT_ICON}<span><span class="lbl">Theme:</span> ${esc(r.gift_theme)}</span></p>` : ''}${r.price_limit ? `<p class="gline">${TAG_ICON}<span><span class="lbl">Up to</span> <b>$${Number(r.price_limit).toLocaleString('en-US')}</b></span></p>` : ''}</div>` : '';
 let mineSeq = 0;
 async function loadMine(){
   const seq = ++mineSeq;
@@ -551,7 +560,7 @@ async function loadMine(){
       : !r.in_draw ? "You joined after names were shuffled. You'll get a name at the next shuffle."
       : `Your drawn name. Drawn ${fmtDay(new Date(r.shuffled_at).toLocaleDateString('en-CA'))}. Keep it a secret!`;
     return `<section class="card"><div class="mine">
-      <div><h2>${esc(r.name)}</h2><p class="evWhen">Ends ${esc(fmtDay(r.end_date))}</p><p class="sub" style="margin:0">${esc(status)}</p></div>
+      <div><h2>${esc(r.name)}</h2><p class="evWhen">Ends ${esc(fmtDay(r.end_date))}</p>${giftLines(r)}<p class="sub" style="margin:0">${esc(status)}</p></div>
       ${r.in_draw ? `<div class="reveal"><div class="big dots" data-name="${i}" aria-hidden="true">${HIDDEN}</div><button class="eye" type="button" data-eye="${i}" aria-pressed="false" aria-label="Show my name" title="Show my name">${EYE_CLOSED}</button></div>` : ''}
     </div></section>`;
   }).join('') : `<section class="card"><h2>No events yet</h2><p class="sub" style="margin:0">You're not in any events right now. You'll see them here when an Admin adds you.</p></section>`;
@@ -570,6 +579,7 @@ async function loadMine(){
   const soloOpen = past.length === 1 && !closedPast.has(past[0].event_id);
   $('pastList').innerHTML = past.map((r, i) => `<details class="pastEv" data-i="${i}"${soloOpen ? ' open' : ''}>
       <summary><span><b>${esc(r.name)}</b><span class="st">Ended ${esc(fmtDay(r.end_date))}</span></span></summary>
+      ${giftLines(r)}
       ${!r.shuffled_at ? '<p class="sub" style="margin:8px 0 0">Names were never shuffled for this event.</p>' : !r.in_draw ? `<p class="sub" style="margin:8px 0 0">You weren't in this event's draw.</p>` : ''}
       ${r.shuffled_at ? '<p class="st" style="margin:10px 0 0">Who drew whom</p><ul class="matches"><li><span class="st">Loading…</span></li></ul>' : ''}
     </details>`).join('');
@@ -670,6 +680,7 @@ function renderEvent(){
   }
   $('evName').textContent = ev.name;
   $('btnEditEvent').innerHTML = PENCIL;
+  $('evGift').innerHTML = giftLines(ev);
   $('evSub').textContent = ev.ended ? `Ended ${fmtDay(ev.end_date)}` : `Ends ${fmtDay(ev.end_date)} at 11:59 PM Central`;
   $('evInfo').textContent = ev.ended
     ? (ev.shuffled_at ? `Names were shuffled ${fmtDate(ev.shuffled_at)}. This event has ended, so names are shown and its members can't change. Choose a later end date to reopen it.`
@@ -831,11 +842,19 @@ function eventForm(title, ok, ev, onSave){
     title, ok,
     text: 'The event ends at 11:59 PM Central time on its end date.' + (ev && ev.ended ? ' Choosing a later date reopens it.' : ''),
     fields: [{ id: 'name', label: 'Event name', value: ev ? ev.name : '', auto: 'off' },
-             { id: 'end_date', label: 'End date', type: 'date', value: ev ? ev.end_date : '' }],
+             { id: 'end_date', label: 'End date', type: 'date', value: ev ? ev.end_date : '' },
+             { id: 'gift_theme', label: 'Gift theme', optional: true, value: ev ? ev.gift_theme || '' : '', auto: 'off', maxlength: 100, hint: 'Up to 100 characters.' },
+             { id: 'price_limit', label: 'Price limit', optional: true, value: ev && ev.price_limit ? String(ev.price_limit) : '', auto: 'off', prefix: '$', inputmode: 'numeric', hint: 'Whole dollars. Leave blank for no limit.' }],
     onOk: async v => {
       v.name = v.name.trim();
       if (!v.name) throw new Error('Enter an event name.');
       if (!DATE_RE.test(v.end_date)) throw new Error('Choose an end date.');
+      v.gift_theme = v.gift_theme.trim() || null;
+      if (v.gift_theme && v.gift_theme.length > 100) throw new Error('Gift themes can be up to 100 characters.');
+      const price = v.price_limit.trim().replace(/^\$/, '').replace(/,/g, '');
+      if (!price) v.price_limit = null;
+      else if (!/^\d+$/.test(price) || +price < 1 || +price > 9999) throw new Error('Enter the price limit in whole dollars, from $1 to $9,999, or leave it blank.');
+      else v.price_limit = +price;
       await onSave(v);
     }
   });
@@ -853,12 +872,24 @@ $('evList').addEventListener('click', e => {
 });
 $('btnEditEvent').addEventListener('click', () => {
   const ev = evById(curEvent); if (!ev) return;
-  eventForm('Edit Event', 'Save', ev, async v => {
-    await callFn('events', { action: 'edit', id: ev.id, ...v });
+  const save = async (v, password) => {
+    await callFn('events', { action: 'edit', id: ev.id, ...v, ...(password ? { password } : {}) });
     revealed = null;
     await refreshEvent();
     const now = evById(ev.id);
     note($('evMsg'), now && ev.ended && !now.ended ? 'Saved. The event is open again.' : now && !ev.ended && now.ended ? 'Saved. The event has ended.' : 'Saved.', 'ok');
+  };
+  eventForm('Edit Event', 'Save', ev, async v => {
+    const giftChanged = v.gift_theme !== (ev.gift_theme || null) || v.price_limit !== (ev.price_limit || null);
+    if (!(ev.shuffled_at && giftChanged)) return save(v);
+    // A shuffled event's gift details need the password: ask once this dialog has closed.
+    setTimeout(() => ask({
+      title: 'Change the gift details?',
+      text: `Names for ${ev.name} have already been shuffled. Enter your password to change its gift theme or price limit.`,
+      fields: [{ id: 'password', label: 'Your password', type: 'password', auto: 'current-password' }],
+      ok: 'Save',
+      onOk: async p => { if (!p.password) throw new Error('Enter your password.'); await save(v, p.password); }
+    }), 0);
   });
 });
 $('btnRemoveEvent').addEventListener('click', () => {

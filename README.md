@@ -22,12 +22,13 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - Real drawn names are in a table the app cannot read. Admins see a salted SHA-256 hash (first 12 hex characters shown); the salt is secret and changes every shuffle.
 - Members can read only their own drawn name. The database also refuses self-draws and duplicate draws.
 - Each event has its own members and draw. An event ends after 11:59 PM US Central time on its end date: it can no longer be shuffled or have its members changed, and only its members can see it and who drew whom.
-- Changing a shuffled event's members, removing a shuffled event, or removing the account of someone who is in one needs the Admin's password.
+- Events can have an optional gift theme (up to 100 characters) and price limit (whole dollars), shown to members on the event's card.
+- Changing a shuffled event's members, gift theme or price limit, removing a shuffled event, or removing the account of someone who is in one needs the Admin's password.
 - Privilege levels are User, Admin and Owner. Admins manage User accounts and events; only Owners manage Admin and Owner accounts and change levels. There is always at least one Owner.
 - New accounts, and accounts whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`, `0008_matches_is_me.sql`, `0009_matches_receiver_is_me.sql`.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`, `0008_matches_is_me.sql`, `0009_matches_receiver_is_me.sql`, `0010_gift_details.sql`.
 
 ## Keep-awake and backups
 - `.github/workflows/keep-awake.yml` runs Mondays and Thursdays. It makes one small database request so the free
