@@ -25,10 +25,11 @@ and a **Shuffle Names** draw. Members sign in to see the name they drew. No emai
 - Events can have an optional gift theme (up to 100 characters) and price limit (whole dollars), shown to members on the event's card.
 - Changing a shuffled event's members, gift theme or price limit, removing a shuffled event, or removing the account of someone who is in one needs the Admin's password.
 - Privilege levels are User, Admin and Owner. Admins manage User accounts and events; only Owners manage Admin and Owner accounts and change levels. There is always at least one Owner.
+- The Accounts tab shows when each account was last active (last sign-in or the app's last check-in with the server, in Central time); only Admins and Owners can see it.
 - New accounts, and accounts whose password an Admin changed, must choose their own password at next sign-in.
 
 ## Migrations
-Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`, `0008_matches_is_me.sql`, `0009_matches_receiver_is_me.sql`, `0010_gift_details.sql`.
+Run in order: `0001_init.sql`, `0002_grants.sql`, `0003_usernames_no_email.sql`, `0004_events.sql`, `0005_matches_members_only.sql`, `0006_admin_events.sql`, `0007_owner.sql`, `0008_matches_is_me.sql`, `0009_matches_receiver_is_me.sql`, `0010_gift_details.sql`, `0011_admin_last_active.sql`.
 
 ## Keep-awake and backups
 - `.github/workflows/keep-awake.yml` runs Mondays and Thursdays. It makes one small database request so the free

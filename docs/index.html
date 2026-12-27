@@ -147,6 +147,9 @@ h3.sec{font-size:17px;margin:0}
 .checks .em{color:var(--mute);font-size:14px}
 .checks label.all{border-bottom:1.5px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
 .evWhen{color:var(--mute);font-size:14px;margin:0 0 2px}
+/* When an account last used the app (Accounts tab) */
+.seen{flex:none;margin-top:4px;color:color-mix(in srgb,var(--mute) 82%,var(--paper));font-size:12px;line-height:1.35}
+.seen .k{display:block;font-size:11px;letter-spacing:.02em}.seen .nw{white-space:nowrap}
 /* Gift theme and price limit: one line each, with an icon */
 .gifts{margin:6px 0 10px}.gline{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:var(--ink);line-height:1.4;margin:3px 0;overflow-wrap:anywhere}
 .gline svg{width:17px;height:17px;flex:none;color:var(--redInk);margin-top:1px}.gline .lbl{color:var(--mute)}
@@ -170,7 +173,8 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
  table.stack td{border:0;padding:0}
  table.stack td.c-name{grid-column:1}
  table.stack td.c-role{grid-column:2;grid-row:1;text-align:right}
- table.stack td.c-ev{grid-column:1/-1;font-size:14px}
+ table.stack td.c-ev{grid-column:1/-1;font-size:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+ table.stack td.c-ev .seen{margin-top:1px;text-align:right}
 }
 </style>
 <script src="config.js"></script>
@@ -320,7 +324,7 @@ details[open].past>summary::after,.pastEv[open]>summary::after{transform:rotate(
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
-const APP_VERSION = '2026.12.26.1';
+const APP_VERSION = '2026.12.26.2';
 /* Version check: an open app compares its version with the server's when it starts and whenever it
    comes back to the foreground, and reloads itself (past any cached copy) when a newer one is published. */
 async function checkForUpdate(){
@@ -346,6 +350,7 @@ const sb = cfg.supabaseUrl ? supabase.createClient(cfg.supabaseUrl, cfg.supabase
 
 let adminFromHome = false, accountFromHome = false;
 let closedPast = new Set(); // lone past events the person collapsed since the app was opened
+let lastActive = new Map(); // account id -> when it last used the app (Accounts tab)
 let me = null, members = [], events = [], hashes = new Map(), revealed = null, curEvent = null, fromList = false, adminReady = null;
 
 const views = ['loading','vLogin','vSetPw','vHome','vUser','vAdminScr','vEvent'];
@@ -604,12 +609,14 @@ async function loadMine(){
 let adminSeq = 0;
 async function loadAdmin(){
   const seq = ++adminSeq;
-  const [{ data: ps, error }, { data: evs, error: e2 }] = await Promise.all([
+  const [{ data: ps, error }, { data: evs, error: e2 }, { data: seen }] = await Promise.all([
     sb.from('profiles').select('*').order('last_name').order('first_name'),
-    sb.rpc('admin_events')
+    sb.rpc('admin_events'),
+    sb.rpc('admin_last_active')
   ]);
   if (seq !== adminSeq) return; // a newer load has started
-  if (error || e2) return flash('Could not load members and events.', 'bad');
+  if (error || e2) return flash('Could not load accounts and events.', 'bad');
+  lastActive = new Map((seen || []).map(r => [r.id, r.last_active])); // if this fails, the times are just left out
   members = ps || [];
   events = evs || [];
   renderAdmin();
@@ -650,12 +657,15 @@ function renderAdmin(){
       ? `<details class="evs" data-mid="${esc(m.id)}"${openEvs.has(m.id) ? ' open' : ''}><summary>Events (${evs.length})</summary><ul>${
           [...evs].sort((a, b) => b.end_date.localeCompare(a.end_date)).map(e => `<li>${esc(e.name)}${e.ended ? ' <span class="st">(ended)</span>' : ''}</li>`).join('')}</ul></details>`
       : '<span class="st">Events: None</span>';
+    const seenAt = lastActive.get(m.id), seenText = !lastActive.has(m.id) ? ''
+      : !seenAt ? '<div class="seen">Never signed in</div>'
+      : `<div class="seen"><span class="k">Last active</span><span class="nw">${esc(new Date(seenAt).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric' }))},</span> <span class="nw">${esc(new Date(seenAt).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }))}</span></div>`;
     return `<tr>
       <td class="c-name"><b>${esc(fullName(m))}</b>${canManage(m) ? `<button type="button" class="penBtn" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit ${esc(fullName(m))}" title="Edit">${PENCIL}</button>` : ' '}${self ? '<span class="st">(you)</span>' : ''}<div class="em">@${esc(m.username)}</div></td>
       <td class="c-role">${isOwnerMe()
         ? `<button type="button" class="tagBtn" data-act="role" data-id="${esc(m.id)}" aria-label="Set level for ${esc(fullName(m))}: ${esc(m.role)}" title="Set level"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span><span class="tagPen">${PENCIL}</span></button>`
         : `<span class="tagBtn"><span class="tag${tagClass(m.role)}">${esc(m.role)}</span></span>`}</td>
-      <td class="c-ev">${evText}</td></tr>`;
+      <td class="c-ev">${evText}${seenText}</td></tr>`;
   }).join('');
 
   const item = e => {
